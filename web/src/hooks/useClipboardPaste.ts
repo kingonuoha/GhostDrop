@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useRef } from 'react'
+import { readClipboardFiles } from '../lib/paste'
 
 export interface ClipboardPasteOptions {
   onText: (text: string) => void
@@ -24,28 +25,6 @@ function isTypingTarget(target: EventTarget | null): boolean {
   if (tag === 'input' || tag === 'textarea' || tag === 'select') return true
   if (target.isContentEditable) return true
   return target.closest('[contenteditable="true"]') !== null
-}
-
-function readClipboardFiles(data: DataTransfer): File[] {
-  const files: File[] = []
-
-  for (const item of Array.from(data.items)) {
-    if (item.kind !== 'file') continue
-    const file = item.getAsFile()
-    if (file) files.push(file)
-  }
-
-  if (files.length === 0) {
-    for (const file of Array.from(data.files)) files.push(file)
-  }
-
-  return files.map((file, index) => {
-    if (file.name.trim().length > 0) return file
-    const extension = file.type.startsWith('image/') ? (file.type.split('/')[1] ?? 'png') : 'txt'
-    return new File([file], `pasted-${index + 1}.${extension}`, {
-      type: file.type || 'application/octet-stream',
-    })
-  })
 }
 
 export function useClipboardPaste({

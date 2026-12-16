@@ -291,3 +291,93 @@
   5. The OS share sheet carries the pairing code only. The UI must state that only the code is shared and files travel over Wi-Fi. This applies to the guest `Share Code` and the host `Share invite` actions.
   6. Web Bluetooth is rejected for the PWA. It is central role only, cannot advertise, and has no iOS or Firefox support. Bluetooth pairing would require a native peripheral and is deferred to the native Phase 2 app, with files staying on WebRTC.
 - **Rationale:** Offline still has rough edges. The common path is one scan with internet, so the rescue path should be one tap away, not a permanent choice in the user's face. Sound and share stay available where they help without promising more than they deliver.
+
+---
+
+## D-024: TURN Relay for Cross Network Connections (Deferred)
+- **Date:** 2026-12-13
+- **Status:** DEFERRED by owner on 2026-12-13. No TURN endpoint, ICE resolver, or path chip ships in `0.19` to `0.22`. The full design and provider research are in `plans/deferred-cross-network-relay.md`.
+- **Scope:** `web/src/lib/p2p/iceConfig.ts`, `web/src/lib/p2p/peerjsEngine.ts`, `api/turn.ts`, `web/api/turn.ts`, `web/src/hooks/useGhostRoom.ts`, `web/src/components/room/ConnectionBridge.tsx`
+- **Context:** A PC on Wi-Fi cannot connect to a phone on mobile data. The current public origin path only supplies STUN. Mobile carriers commonly use symmetric carrier grade NAT, which no STUN address can traverse. RFC 8835 requires TURN for endpoint dependent NAT mapping. PeerJS only brokers the session and does not relay data. Cloudflare's free TURN tier may require a card on file, so it is not the default for a no-card hobby launch.
+- **Decision (deferred design):**
+  1. Add `GET /api/turn`, a same origin serverless endpoint with a provider switch. The default is Metered Open Relay (`METERED_APP_NAME`, `METERED_API_KEY`): 20 GB per month free and no card. Cloudflare Realtime TURN (`TURN_KEY_ID`, `TURN_KEY_API_TOKEN`) is an opt-in scale upgrade: 1,000 GB per month free but billing setup may require a card. The provider secret never reaches the browser.
+  2. The client caches the credential result for 45 minutes, warms it after the launch gate, and waits at most 1,500ms on a cold fetch. On any failure it falls back to the existing STUN list and never throws.
+  3. A private LAN or hotspot origin makes no TURN request and keeps the existing empty ICE list, so the working same Wi-Fi path has no DNS stall and no relay egress. `iceTransportPolicy` stays `all`.
+  4. The engine reads the selected ICE candidate pair and emits `peer:path` as `direct`, `relay`, or `unknown`. The bridge shows `Direct link` or `Safe relay` only when the path is known. A failed stats read shows nothing.
+  5. TURN credentials are `no-store`, never logged, never written to storage, and never sent to analytics. Port 53 ICE URLs are removed for every provider.
+- **Rationale:** TURN is the only correct fix for the reported network pair. Metered keeps the promise of no card and no monthly bill at the current scale. Cloudflare remains a clean upgrade if the app grows or the owner accepts a card on file. Keeping TURN out of the LAN path protects the path that already works. A visible path label lets the user and QA tell a direct link from a relay without exposing protocol words.
+
+---
+
+## D-025: Plain Text Fidelity and the 64 KiB Note Budget
+- **Date:** 2026-12-13
+- **Status:** LOCKED
+- **Scope:** `web/src/components/room/TextComposer.tsx`, `web/src/components/room/TransferCard.tsx`, `web/src/lib/text.ts`, `web/src/hooks/useGhostRoom.ts`, `docs/06-protocol-and-tech-spec.md`
+- **Context:** The composer used `<input type="text">`, which strips line breaks on paste. The feed then collapsed every whitespace run for the collapsed preview. Notes arrived as one paragraph and the formatted view was hidden behind an expand action.
+- **Decision:**
+  1. The composer is a textarea. It auto grows to 160px, sends on Enter, inserts a newline on Shift + Enter, and on a coarse pointer device Enter inserts a newline while the Send button sends.
+  2. The sender normalizes CRLF and CR to LF, removes only leading and trailing blank lines, and preserves every internal line, leading space, trailing space, and tab. A whitespace only note is rejected.
+  3. The UTF-8 budget is 65,536 bytes. An oversized note raises the playful `ERR_NOTE_TOO_LONG` notice and the text stays in the composer. Nothing is truncated silently.
+  4. The receiver renders `white-space: pre-wrap`, `break-words`, and `tab-size: 2` at every length. A six line clamp is layout only. Expanding it never changes the characters.
+  5. The `TEXT` wire shape does not change.
+- **Rationale:** Formatting is user data. It must survive the composer, the wire, the card, and Copy exactly. A 64 KiB cap prevents a giant paste from breaking the data channel while keeping the playful recovery path.
+
+---
+
+## D-026: One Lead Action Per State and an In Memory Pending Drop
+- **Date:** 2026-12-13
+- **Status:** LOCKED
+- **Scope:** `web/src/pages/HomeHub.tsx`, `web/src/lib/pendingDrop.ts`, `web/src/hooks/usePendingDrop.ts`, `web/src/hooks/usePendingDropFlush.ts`, `web/src/components/room/PendingDropCard.tsx`, `web/src/components/room/RoomCodeCard.tsx`
+- **Context:** The hub showed the QR card and the full send card at the same time on mobile. Picking a file before linking immediately navigated away from the QR, so the waiting state was invisible. The one shot pending module could not notify a page that was already linked.
+- **Decision:**
+  1. Not linked means pairing leads. Linked means sending leads. A pending drop means the pending card and the QR lead. Desktop keeps both cards visible. Mobile collapses the send card behind one tap.
+  2. A file or note picked before linking stays on the hub in a module memory store. A pending card names every item, allows removal, and states that it sends when the other screen joins.
+  3. The QR panel gets a soft ring pulse while a pending drop waits. The pulse stops under reduced motion. The QR itself never moves.
+  4. When a peer joins, the pending queue sends exactly once. A drop that appears after the link also flushes, because the store notifies subscribers.
+  5. The pending store never writes to localStorage, sessionStorage, or IndexedDB. A reload loses the queue by design.
+- **Rationale:** The requested behavior is to pick first, link second, and let GhostDrop remember the intent. Memory only keeps the zero persistence promise. One lead action removes the first run paralysis.
+
+---
+
+## D-027: Replayable Guided Tour
+- **Date:** 2026-12-13
+- **Status:** LOCKED
+- **Scope:** `web/src/components/tour/`, `web/src/components/shell/ShellProvider.tsx`, `web/src/components/nav/`, `web/src/pages/HowItWorks.tsx`, `web/src/lib/copyDeck.ts`
+- **Decision:**
+  1. A four step spotlight tour explains the pairing code, the send card, the cleanup timer, and the no internet link.
+  2. It auto opens once on a clean hub after 700ms. It never opens on a share claim, a room route, a linked room, a pending drop, or behind the launch gate.
+  3. Done, Skip, and Escape write `ghostdrop.tour.v1.completed`. Replay ignores the key.
+  4. Replay lives in the desktop top pill bar, the mobile status header, and How It Works.
+  5. The tour traps focus, restores focus, locks body scroll, supports arrow keys and Escape, and removes all transitions under reduced motion.
+  6. It is modal, four steps, and never adds a squiggly line animation.
+- **Rationale:** New users reported not knowing what to do. A short, replayable, keyboard safe tour is cheaper and clearer than more permanent chrome.
+
+---
+
+## D-028: Room Preserving Share Handoff and Per Item Teleport Counting
+- **Date:** 2026-12-13
+- **Status:** LOCKED
+- **Scope:** `web/src/sw.ts`, `web/src/lib/shareHandoff.ts`, `web/src/components/pwa/ShareIntakeHost.tsx`, `web/src/lib/analytics.ts`, `api/stats.ts`, `web/api/stats.ts`, `web/src/components/brand/TeleportCounterBadge.tsx`
+- **Context:** The share target always redirected to `/?shared=1`, which rebuilt a guest as a hub host. The claim only mounted on the hub. Link only and title only shares lost their content. The public counter counted one batch as one event and ignored notes.
+- **Decision:**
+  1. The service worker saves the payload, then returns a 303 to the most relevant live client URL with `shared=1` appended. A host room keeps `host=1`, a join page keeps `room=CODE`, and no client falls back to `/`.
+  2. `ShareIntakeHost` claims on every route. If a peer is linked it sends immediately and announces `SUCCESS_SHARE_SENT`. If not it stages the pending drop and announces `SUCCESS_SHARE_CAUGHT`.
+  3. `sharePayloadText` preserves `text`, appends `url` only when it is not already present, and falls back to `title`. A reload cannot replay a consumed record.
+  4. One teleport is one delivered item at the sender. One file is one, one note is one, and a multi peer fan out still counts once.
+  5. Client events are `file_teleported` and `note_teleported`. `/api/stats` sums `ifNull(toFloat(properties.count), 1)` across both. Historical batch events without a count fall back to 1 and cannot be reconstructed.
+  6. The public badge says `files and notes teleported safely`, hidden below 100.
+  7. The share target remains Android WebAPK, ChromeOS, and Edge only. The app states the platform truth and never promises iOS support.
+- **Rationale:** A share should land where the person already is. Counting each item matches what the badge claims. The privacy rules stay intact because only counts and coarse buckets leave the device.
+
+---
+
+## D-029: Nearby Device Discovery Is Deferred
+- **Date:** 2026-12-13
+- **Status:** LOCKED
+- **Scope:** `plans/nearby-device-discovery-feasibility.md`, future Phase 3 planning
+- **Decision:**
+  1. GhostDrop does not build an auto detected nearby device list in versions `0.19` to `0.22`.
+  2. The browser has no API to enumerate Wi-Fi devices. Local Network Access gates requests but does not discover. WebRTC still needs signaling. Web Bluetooth was already rejected in D-023.
+  3. The QR, six letter code, two scan offline link, and acoustic pairing remain the consent based proximity paths.
+  4. A future lobby needs a backend presence channel, a new dependency approval, a server side network fingerprint, mutual confirmation codes, a privacy notice, a kill switch, and a carrier grade NAT test. It is a separate step with a whole number version bump.
+- **Rationale:** A nearby list that cannot be verified would make a promise the browser cannot keep. The safe answer is the code both people can see.

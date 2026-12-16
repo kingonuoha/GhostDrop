@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { QrCode } from 'lucide-react'
 import type { DeviceType, PeerInfo } from '../../lib/p2p'
@@ -69,6 +69,11 @@ type ConnectionBridgeProps = {
   localDeviceName: string
   /** Pairing link encoded in the in-room QR drawer. */
   joinUrl: string
+  /**
+   * Starts the QR drawer open, for the one case where the next step really is a
+   * scan: a drop is waiting and no other screen is linked yet.
+   */
+  defaultQrOpen?: boolean
   className?: string
 }
 
@@ -84,9 +89,17 @@ export function ConnectionBridge({
   localDeviceType,
   localDeviceName,
   joinUrl,
+  defaultQrOpen = false,
   className,
 }: ConnectionBridgeProps) {
-  const [qrOpen, setQrOpen] = useState(false)
+  const [qrOpen, setQrOpen] = useState(defaultQrOpen)
+
+  // A waiting drop opens the code for the host. It never closes the drawer when
+  // the prop turns false, because the person may have opened it themselves.
+  useEffect(() => {
+    if (defaultQrOpen) setQrOpen(true)
+  }, [defaultQrOpen])
+
   const isLinked = peers.length > 0
   const firstPeer = peers[0]
   const peerLabel = firstPeer

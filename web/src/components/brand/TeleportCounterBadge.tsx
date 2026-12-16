@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Zap } from 'lucide-react'
 import { cn } from '../../lib/cn'
+import { TELEPORT_COUNTER_LABEL } from '../../lib/copyDeck'
 
 interface StatsPayload {
   totalTeleports?: number
@@ -21,6 +22,10 @@ const DEFAULT_MIN_THRESHOLD = 100
  * Celebrates collective community milestones with locked brand craft.
  * Dynamically checks total teleports from /api/stats.
  * Renders ONLY when total teleports reach or exceed 100 (hidden otherwise).
+ *
+ * One teleport means one delivered item: a file counts once, a note counts once.
+ * The sentence therefore says files and notes, and never files alone.
+ * Source: decisions.md D-028 item 6.
  *
  * Styling tokens:
  * - Warm Stone canvas with subtle border
@@ -71,7 +76,7 @@ export function TeleportCounterBadge({
   return (
     <div
       role="status"
-      aria-label={`Over ${formattedCount} files teleported safely with zero accounts or tracking`}
+      aria-label={`Over ${formattedCount} files and notes teleported safely with zero accounts or tracking`}
       className={cn(
         'group inline-flex items-center gap-2.5 rounded-full border border-brand-line bg-brand-surface/90 px-3.5 py-1.5 text-xs font-semibold text-brand-ink shadow-xs backdrop-blur-xs transition-colors hover:border-brand-cobalt/40',
         className,
@@ -89,7 +94,7 @@ export function TeleportCounterBadge({
         <span className="type-numeral text-sm font-bold text-brand-ink">
           {formattedCount}+
         </span>
-        <span className="text-brand-ink-muted">files teleported safely</span>
+        <span className="text-brand-ink-muted">{TELEPORT_COUNTER_LABEL}</span>
       </span>
     </div>
   )

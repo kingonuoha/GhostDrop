@@ -376,3 +376,17 @@ export function trackFileTeleported(metrics: TeleportMetrics): void {
     ttl: metrics.ttl,
   })
 }
+
+/**
+ * Tracks when one note is teleported.
+ * One note is one teleport, so `count` stays 1 even on a multi peer fan out.
+ * STRICT: Zero note text, file name, URL, room code, or device name.
+ */
+export function trackNoteTeleported(metrics: TeleportMetrics): void {
+  trackEvent('note_teleported', {
+    count: metrics.count,
+    total_bytes: metrics.totalBytes,
+    size_bucket_mb: formatSizeBucket(metrics.totalBytes),
+    ttl: metrics.ttl,
+  })
+}

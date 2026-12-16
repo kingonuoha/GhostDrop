@@ -173,7 +173,7 @@ Nothing in GhostDrop is allowed to sound robotic (no `"Error 500"`, `"Invalid In
 | **Clipboard Copied** | `CheckCircle2` | `"Snagged it! Copied to clipboard"` | `"Go ahead and hit Ctrl+V or Paste wherever you need it."` | `Auto-dismiss 2.5s` |
 | **File Transfer Complete (`FILE_ACK`)** | `Rocket` | `"Touchdown! File teleported intact"` | `"All 16KB chunks snapped together like LEGO bricks."` | `[Save File]` |
 | **Drop and Nuke Confirmed** | `Flame` | `"Beamed to PC and vanished!"` | `"Your laptop caught the file and returned the OK signal."` | `[Done]` |
-| **PWA Share Target Received** | `Share2` | `"Caught it from your share sheet!"` | `"Ready to beam this straight to your connected room."` | `[Beam Now]` |
+| **PWA Share Target Received** | `Inbox` | `"Caught it from your share sheet!"` | `"It will send as soon as your other screen joins."` | `[Got It]` |
 
 ### 6.2 Playful Error and Warning Messages (`#FFE5E7` Coral Tint Card + `#FF5A65` Squiggle)
 | Trigger Event | SVG Icon (`lucide-react`) | Playful Headline (`Laroka`) | Subline (`Plus Jakarta Sans`) | Recovery CTA |

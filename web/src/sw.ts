@@ -2,12 +2,12 @@
 
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
 import {
-  SHARE_HANDOFF_ERROR_PATH,
   SHARE_HANDOFF_MAX_BYTES,
-  SHARE_HANDOFF_SUCCESS_PATH,
   SHARE_TARGET_PATH,
   saveSharePayload,
 } from './lib/shareHandoff'
+import { chooseShareReturnPath } from './lib/shareReturn'
+import type { ShareReturnFlag } from './lib/shareReturn'
 
 interface PrecacheManifestEntry {
   url: string
@@ -32,7 +32,28 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim())
 })
 
-function redirectTo(path: string): Response {
+/**
+ * Picks the URL a finished share returns to, then wraps it in one `303`.
+ *
+ * A share that landed while `/room/CODE` was open goes back to that exact room,
+ * `host=1` and all. A guest join page keeps its `room=CODE`. With no live
+ * client the answer is `/`, exactly as before. `clients.matchAll` can reject on
+ * a broken registration, so a failure falls back to the plain root flag.
+ */
+async function redirectToShareReturn(flag: ShareReturnFlag): Promise<Response> {
+  let clientUrls: string[] = []
+
+  try {
+    const windowClients = await self.clients.matchAll({
+      type: 'window',
+      includeUncontrolled: true,
+    })
+    clientUrls = windowClients.map((client) => client.url)
+  } catch {
+    clientUrls = []
+  }
+
+  const path = chooseShareReturnPath(clientUrls, self.location.origin, flag)
   return Response.redirect(new URL(path, self.location.origin).href, 303)
 }
 
@@ -58,7 +79,7 @@ async function handleShareTarget(request: Request): Promise<Response> {
   try {
     if (declaredLength(request) > SHARE_HANDOFF_MAX_BYTES) {
       console.warn('[ghostdrop-sw] share target rejected: payload over the size cap')
-      return redirectTo(SHARE_HANDOFF_ERROR_PATH)
+      return redirectToShareReturn('error')
     }
 
     const form = await request.formData()
@@ -70,13 +91,13 @@ async function handleShareTarget(request: Request): Promise<Response> {
     const saved = await saveSharePayload({ files, text, title, url })
     if (!saved) {
       console.warn('[ghostdrop-sw] share target rejected: nothing to hand off')
-      return redirectTo(SHARE_HANDOFF_ERROR_PATH)
+      return redirectToShareReturn('error')
     }
 
-    return redirectTo(SHARE_HANDOFF_SUCCESS_PATH)
+    return redirectToShareReturn('1')
   } catch {
     console.warn('[ghostdrop-sw] share target rejected: unreadable share payload')
-    return redirectTo(SHARE_HANDOFF_ERROR_PATH)
+    return redirectToShareReturn('error')
   }
 }
 

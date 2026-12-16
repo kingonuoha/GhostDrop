@@ -73,6 +73,9 @@ export function MobileBottomDock() {
   const handleTabPress = (id: DockTabId) => {
     if (id === 'send') {
       setTimerOpen(false)
+      // `/` and `/room` always register a composer, so the fallback below is
+      // never reached there. It only serves a route with no composer at all,
+      // such as `/how-it-works`.
       if (focusComposer()) return
       navigate('/')
       return

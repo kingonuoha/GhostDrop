@@ -23,13 +23,16 @@ export type RoomFeedbackKey =
   | 'SUCCESS_DROP_AND_NUKE'
   | 'SUCCESS_PWA_INSTALLED'
   | 'SUCCESS_SHARE_CAUGHT'
+  | 'SUCCESS_SHARE_SENT'
   | 'ERR_SHARE_MISSED'
   | 'ERR_ROOM_NOT_FOUND'
   | 'ERR_PEER_DISCONNECTED'
+  | 'ERR_LINK_BLOCKED'
   | 'ERR_CAMERA_DENIED'
   | 'ERR_COPY_BLOCKED'
   | 'ERR_CLIPBOARD_BLOCKED'
   | 'ERR_CHUNK_INTERRUPTED'
+  | 'ERR_NOTE_TOO_LONG'
   | 'WARN_TTL_EXPIRING_SOON'
   | 'INFO_TTL_EXPIRED'
   | 'INFO_OFFLINE_READY'
@@ -188,21 +191,33 @@ export function buildFeedback(
         actionLabel: 'Great!',
       }
     case 'SUCCESS_SHARE_CAUGHT':
-      // Source: docs/design.md section 6.1 PWA Share Target Received.
+      // The share is safe in the pending store, so the words never promise a
+      // send that already happened. Source: docs/02-brand-persona-and-copy.md 3.
       return {
         key,
         tone: 'success',
         title: 'Caught it from your share sheet!',
-        body: 'Ready to beam this straight to your connected room.',
-        actionLabel: 'Beam Now',
+        body: 'It will send as soon as your other screen joins.',
+        actionLabel: 'Got It',
+      }
+    case 'SUCCESS_SHARE_SENT':
+      // Only raised when a peer was already linked and the send really ran.
+      return {
+        key,
+        tone: 'success',
+        title: 'Sent to your open room!',
+        body: 'Your share went straight to the other screen.',
+        actionLabel: 'Done',
       }
     case 'ERR_SHARE_MISSED':
+      // The recovery is the picker on the page that raised it, so the action
+      // label names that one step instead of a plain acknowledgement.
       return {
         key,
         tone: 'error',
         title: 'That share slipped away',
         body: 'Pick the file again, or drop it right here. Nothing was kept.',
-        actionLabel: 'Got It',
+        actionLabel: 'Pick a file',
       }
     case 'ERR_ROOM_NOT_FOUND':
       return {
@@ -221,6 +236,17 @@ export function buildFeedback(
         body: 'Your other screen closed the page. Tap below to reconnect!',
         actionLabel: 'Reconnect',
       }
+    case 'ERR_LINK_BLOCKED':
+      // A timeout or signaling failure says the network blocked the link. It
+      // never blames the other screen, and the network is named, not a page.
+      // Source: docs/02-brand-persona-and-copy.md section 4, decisions.md D-024.
+      return {
+        key,
+        tone: 'error',
+        title: 'That network is being shy',
+        body: 'We tried to reach your other screen but the network blocked us. Try again, or put both screens on the same Wi-Fi.',
+        actionLabel: 'Try Again',
+      }
     case 'ERR_CAMERA_DENIED':
       return {
         key,
@@ -236,6 +262,16 @@ export function buildFeedback(
         title: 'Almost there! Tap to retry',
         body: 'The connection blinked while sending. Tap below to finish!',
         actionLabel: 'Send Again',
+      }
+    case 'ERR_NOTE_TOO_LONG':
+      // The 64 KiB budget. Gentle, never blaming, and the text stays in the
+      // composer. Source: docs/02-brand-persona-and-copy.md section 4, D-025.
+      return {
+        key,
+        tone: 'error',
+        title: 'That note is a little big',
+        body: 'Try splitting it into two notes, or send it as a text file.',
+        actionLabel: 'Got It',
       }
     case 'ERR_COPY_BLOCKED':
       return {
@@ -455,3 +491,135 @@ export const OFFLINE_SOUND_NOTE =
 export const OFFLINE_SHARE_NOTE =
   'Share sends the pairing code only. Your files go over Wi-Fi.'
 export const OFFLINE_SHARE_INVITE_CTA = 'Share invite'
+
+/*
+  Composer hint and honest connection help.
+  Source: docs/02-brand-persona-and-copy.md section 2.3, decisions.md D-025.
+
+  The help is two short lines and nothing more: same Wi-Fi is the fast route,
+  and a private network or office wall can block the link. No line here promises
+  a relay or a different network route, because cross network relay stays
+  deferred (decisions.md D-024, plans/deferred-cross-network-relay.md). The
+  composer hint is screen reader only, wired through aria-describedby, and never
+  shown on mobile where Enter inserts a new line. Use same Wi-Fi instead is a
+  quiet secondary action under the failure card, never a second filled button.
+*/
+export const CONNECTION_HELP_CTA = 'Connection help'
+export const CONNECTION_HELP_SAME_WIFI = 'Same Wi-Fi is the fastest route.'
+export const CONNECTION_HELP_FIREWALL =
+  'A VPN or office firewall can block the link. Try turning it off for a moment.'
+export const CONNECTION_OFFLINE_CTA = 'Use same Wi-Fi instead'
+export const COMPOSER_HINT =
+  'Press Enter to send. Press Shift and Enter for a new line.'
+
+/*
+  First run hierarchy, pending drop card and upload hints.
+  Source: docs/02-brand-persona-and-copy.md section 2.4, decisions.md D-026.
+
+  A drop picked before the two screens are linked stays on screen and sends
+  itself later, so the card never shouts: the eyebrow, the title and the status
+  pill carry the whole story in plain words. Waiting is normal, never an error,
+  and no line here names a queue, a buffer, a channel or a connection protocol.
+  The pending card carries no exclamation mark by design, because the moment it
+  describes is reassurance, not celebration.
+*/
+export const PENDING_EYEBROW = 'Waiting to send'
+export const PENDING_TITLE = 'Your drop is ready'
+export const PENDING_BODY_WAITING = 'It sends itself the moment your other screen joins.'
+// Same words as PENDING_STATUS_SENDING today. Both keys stay separate so the
+// body line and the pill can move apart later without touching the other.
+export const PENDING_BODY_SENDING = 'Sending now...'
+// 24 characters, one line in the status pill at 360px. If a build ever wraps
+// it, ship the shorter 'Waiting to link' and keep the waiting word visible.
+export const PENDING_STATUS_WAITING = 'Waiting for a connection'
+export const PENDING_STATUS_SENDING = 'Sending now...'
+export const PENDING_CONNECT_CTA = 'Scan to connect'
+export const PENDING_ADD_CTA = 'Pick another file'
+export const PENDING_CLEAR_CTA = 'Clear this drop'
+// Template only. Render it through pendingMoreFilesLabel so one extra file
+// never reads as 'and 1 more files'.
+export const PENDING_MORE_FILES = 'and {count} more files'
+
+/** Fourth row label in the pending card. Singular at one file, plural above. */
+export function pendingMoreFilesLabel(count: number): string {
+  return count <= 1 ? 'and 1 more file' : `and ${count} more files`
+}
+
+/*
+  Compact send card on mobile. It reads as a second invitation, never an error
+  and never a rival to the pairing card, so it asks for one thing and promises
+  that nothing is lost while the reader is away.
+*/
+export const SEND_CARD_COLLAPSED_TITLE = 'Pick something to send first'
+export const SEND_CARD_COLLAPSED_BODY = 'It waits here until your other screen joins.'
+export const SEND_CARD_HIDE_CTA = 'Hide'
+
+/*
+  Upload card hints. The paste line rides under the drag helper on desktop only,
+  and the over label replaces that helper for the length of one drag.
+*/
+export const DROPZONE_PASTE_HINT = 'Paste works too'
+export const DROPZONE_OVER_LABEL = 'Drop it right here'
+
+/*
+  Share sheet hint and the public teleport counter.
+  Source: docs/02-brand-persona-and-copy.md section 2.6, decisions.md D-028.
+
+  The share target only exists once the app is installed on Android, so the card
+  states that plainly instead of promising what every browser cannot offer. The
+  footnote names the browsers that do not support share targets, because "some
+  browsers" would hide the one sentence a reader needs. The counter says files
+  and notes, so a note is never left out of the sentence it appears in.
+*/
+export const SHARE_HINT_TITLE = 'Share straight from your gallery'
+export const SHARE_HINT_BODY_INSTALLED =
+  'Share a photo from any app and pick GhostDrop. It lands in your open room.'
+export const SHARE_HINT_BODY_NOT_INSTALLED =
+  'Add GhostDrop to your home screen, then share photos straight from your gallery.'
+export const SHARE_HINT_FOOTNOTE =
+  'Works on Android, ChromeOS, and Edge. iPhone and Firefox do not offer share targets.'
+export const TELEPORT_COUNTER_LABEL = 'files and notes teleported safely'
+
+/*
+  Replayable guided tour.
+  Source: docs/02-brand-persona-and-copy.md section 2.5, decisions.md D-027.
+
+  Four steps, no more: the code, the send card, the cleanup timer and the no
+  internet rescue. Every line is plain everyday English, so the reader never
+  meets a transport word: no pairing, no peer, no session, no relay and no
+  device id. Titles stay 3 to 5 words and each body stays under 16 words, so the
+  tooltip reads in one glance on a phone. The counter is text, never a bare dot
+  row, because "1 of 4" says where the reader stands. Skip is always visible and
+  is never hidden behind a menu.
+*/
+export const TOUR_STEP_PAIRING_TITLE = 'Start with this code'
+export const TOUR_STEP_PAIRING_BODY =
+  'Open GhostDrop on your other screen and scan it. Or type the six letters.'
+export const TOUR_STEP_SEND_TITLE = 'Pick what to send'
+export const TOUR_STEP_SEND_BODY =
+  'Choose a photo or file, or paste a note. It lands on your other screen.'
+export const TOUR_STEP_TTL_TITLE = 'Watch it clean up'
+export const TOUR_STEP_TTL_BODY =
+  'Pick a timer. The default 50 minutes keeps your screens tidy.'
+export const TOUR_STEP_OFFLINE_TITLE = 'No internet? Link directly'
+export const TOUR_STEP_OFFLINE_BODY =
+  'On the same Wi-Fi or hotspot, GhostDrop can link with no internet at all.'
+export const TOUR_NEXT_CTA = 'Next'
+export const TOUR_BACK_CTA = 'Back'
+export const TOUR_DONE_CTA = 'Done'
+// Exact label everywhere, including the button, the aria label and the docs row.
+export const TOUR_SKIP_CTA = 'Skip tour'
+// Exact replay label everywhere: both headers and the How It Works pill.
+export const TOUR_HELP_LABEL = 'Show me around'
+export const TOUR_DIALOG_LABEL = 'GhostDrop quick tour'
+// Template only. Render it through tourStepCounter so the text never reads
+// 'Step 1' and never ships with a raw placeholder in it.
+export const TOUR_STEP_COUNTER = '{current} of {total}'
+
+/** Step counter label, for example '1 of 4'. */
+export function tourStepCounter(current: number, total: number): string {
+  return TOUR_STEP_COUNTER.replace('{current}', String(current)).replace(
+    '{total}',
+    String(total),
+  )
+}

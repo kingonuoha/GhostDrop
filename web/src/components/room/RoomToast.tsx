@@ -4,7 +4,7 @@ import { FeedbackNotice } from './FeedbackNotice'
 type RoomToastProps = {
   feedback: RoomFeedback | null
   onDismiss: () => void
-  /** Optional non-dismiss action, such as Beam Now on a shared drop. */
+  /** Optional non-dismiss action, such as a shared drop that already sent. */
   onAction?: () => void
 }
 

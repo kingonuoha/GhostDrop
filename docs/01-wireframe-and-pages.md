@@ -25,11 +25,12 @@
 
 | Screen ID | Route / State | Purpose |
 | :--- | :--- | :--- |
-| **Screen 1** | `/` *(Desktop Home: Simple 2-Card Pairing & Send Hub)* | Top Pill Bar, single-line H1, Left Card (`Scan with your phone` + QR + single-line `G H O S T 8`), Right Card (`Pick what to send` + big file button + simple paste bar). The `<OrbBadge>` circles carry `1` and `2`, so the card titles never repeat the number. |
-| **Screen 2** | `/room/:code` *(Connected Workspace: Active Session)* | Top Connected Bridge Bar (`This Computer` <-> Squiggle Line <-> `My Phone`), Left Send Card (`Send Photos or Files`), Right Shared Items List (max 3 clean cards with big `Save` / `Copy` buttons). |
-| **Screen 3** | `/join?room=XXXXXX` *(Mobile Phone Screen)* | Minimal top header, 1 big `Send Photos or Files` Cobalt card, 1 simple paste bar, 2 clean received item cards, and the **3-tab Sleek Floating Bottom Navbar**. |
+| **Screen 1** | `/` *(Desktop Home: Simple 2-Card Pairing & Send Hub)* | Top Pill Bar, single-line H1, Left Card (`Scan with your phone` + QR + single-line `G H O S T 8`), Right Card (`Pick what to send` + big file button + simple paste bar). The `<OrbBadge>` circles carry `1` and `2`, so the card titles never repeat the number. On mobile, not linked, the pairing card is the only primary action and the send card is a compact one tap reveal. A pending drop card sits above both and the QR ring pulses while it waits. |
+| **Screen 2** | `/room/:code` *(Connected Workspace: Active Session)* | Top Connected Bridge Bar (`This Computer` <-> Squiggle Line <-> `My Phone`), Left Send Card (`Send Photos or Files`), Right Shared Items List (max 3 clean cards with big `Save` / `Copy` buttons). A share or pending drop waiting for a link renders a pending card above the bridge and opens the QR drawer. |
+| **Screen 3** | `/join?room=XXXXXX` *(Mobile Phone Screen)* | Minimal top header, 1 big `Send Photos or Files` Cobalt card, 1 simple paste bar, 2 clean received item cards, and the **3-tab Sleek Floating Bottom Navbar**. A pending drop card sits above the send card when a file or note is waiting for the link. |
 | **Screen 4** | `Modal: Connect Your Screen (QR & 6-Letter Code)` | Clean camera viewfinder + 6 big `Laroka` letter boxes on a single row (`[G] [H] [O] [S] [T] [8]`) + `Connect Now` button. |
-| **Screen 5** | `/how-it-works` *(3 Easy Steps & Friendly Alerts)* | 3 giant visual step cards (`1. Scan the code`, `2. Send photos or notes`, `3. Cleans up by itself`) linked by a self-drawing squiggle line + 3 friendly alert cards. |
+| **Screen 5** | `/how-it-works` *(3 Easy Steps & Friendly Alerts)* | 3 giant visual step cards (`1. Scan the code`, `2. Send photos or notes`, `3. Cleans up by itself`) linked by a self-drawing squiggle line + 3 friendly alert cards. A `Show me around` pill replays the four step tour. |
+| **Screen 6** | `Overlay: Guided Tour` | Four step spotlight on the pairing card, send card, cleanup timer, and no internet link. Modal, keyboard safe, reduced motion safe, auto shown once, replayable from both headers and How It Works. |
 
 ---
 

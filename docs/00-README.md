@@ -11,6 +11,8 @@
 8. `docs/06-protocol-and-tech-spec.md` (WebRTC 16KB Chunking, PeerJS Multi-Peer Room, PWA Share Target)
 9. `docs/07-build-order.md` and `docs/08-qa-checklist.md` (Sequential Gates and QA Verification)
 10. `docs/09-large-file-throughput-and-media-transfer-spec.md` (Large File WebRTC Throughput Optimization Spec)
+11. `plans/ux-connection-recovery-master-plan.md` (Shipped steps 16 to 19 for text fidelity, honest connection copy, first run clarity, tour, share target and counter)
+12. `plans/deferred-cross-network-relay.md` (Deferred TURN design, provider research and capacity math. Do not build until approved.)
 
 ---
 
@@ -27,7 +29,7 @@
 | Area | Locked Choice |
 | :--- | :--- |
 | **Framework** | Vite + React 19 + TypeScript + Tailwind CSS + `vite-plugin-pwa` + `lucide-react` (SVG icons) |
-| **Signaling Layer** | Public PeerJS (`0.peerjs.com`) with room prefix `ghostdrop-room-XXXXXX` behind a clean `SignalingAdapter` interface (ready for Supabase Realtime Broadcast swap/fallback) |
+| **Signaling Layer** | Public PeerJS (`0.peerjs.com`) with room prefix `ghostdrop-room-XXXXXX` behind a clean `SignalingAdapter` interface (ready for Supabase Realtime Broadcast swap/fallback). Data path uses STUN and direct WebRTC. Cross network TURN relay is deferred in `plans/deferred-cross-network-relay.md`. |
 | **Room Topology** | Multi-peer room (1 Host device + multiple connected Guest devices, or any device can host/join) |
 | **PWA Enhancements** | Installable PWA + **Web Share Target API** (`/share-target`) + **Built-in In-App QR Scanner** + **Local In-Memory TTL Auto-Expire** (`15m`, `50m`, `24h`, `Burn on Copy`) |
 | **Responsive Navigation** | **Desktop (`>= 768px`):** Floating top pill navbar / FAB · **Mobile (`< 768px`):** Sleek floating bottom navbar / dock in the thumb zone |

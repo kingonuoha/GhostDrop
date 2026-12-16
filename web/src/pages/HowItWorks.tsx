@@ -8,6 +8,7 @@
 import { Fragment } from 'react'
 import {
   ArrowRight,
+  CircleHelp,
   Clock,
   QrCode,
   ScanLine,
@@ -22,7 +23,10 @@ import { OrbBadge } from '../components/brand/OrbBadge'
 import { SquiggleCardBg } from '../components/brand/SquiggleCardBg'
 import type { SquiggleTone } from '../components/brand/SquiggleCardBg'
 import { TeleportCounterBadge } from '../components/brand/TeleportCounterBadge'
+import { ShareHintCard } from '../components/pwa/ShareHintCard'
+import { useShell } from '../components/shell/ShellProvider'
 import { cn } from '../lib/cn'
+import { TOUR_HELP_LABEL } from '../lib/copyDeck'
 import { navigate } from '../lib/router'
 
 type Step = {
@@ -108,6 +112,8 @@ function StepConnector() {
 }
 
 export function HowItWorks() {
+  const { openTour } = useShell()
+
   return (
     <div className="flex flex-col gap-8 md:gap-10">
       <header className="flex flex-col items-center gap-3 text-center">
@@ -201,15 +207,39 @@ export function HowItWorks() {
           </div>
         </div>
 
-        <NestedPillButton
-          variant="lime-on-cobalt"
-          icon={ArrowRight}
-          onClick={() => navigate('/')}
-          className="w-full shrink-0 sm:w-auto"
-        >
-          Try it now
-        </NestedPillButton>
+        <div className="flex w-full shrink-0 flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+          {/*
+            The tour is replayable from here too, because this page is where a
+            curious person reads. The steps without an anchor render centred, so
+            nothing is forced to navigate first. Source: decisions.md D-027.
+          */}
+          <NestedPillButton
+            variant="cobalt-on-lime"
+            icon={CircleHelp}
+            iconSide="left"
+            onClick={() => openTour('how_it_works')}
+            className="w-full sm:w-auto"
+          >
+            {TOUR_HELP_LABEL}
+          </NestedPillButton>
+
+          <NestedPillButton
+            variant="lime-on-cobalt"
+            icon={ArrowRight}
+            onClick={() => navigate('/')}
+            className="w-full sm:w-auto"
+          >
+            Try it now
+          </NestedPillButton>
+        </div>
       </section>
+
+      {/*
+        Always shown here, installed or not, because this page is where someone
+        reads before trusting the app with a photo. The card never offers an
+        install button: the hub's install card owns that action.
+      */}
+      <ShareHintCard variant="info" />
     </div>
   )
 }

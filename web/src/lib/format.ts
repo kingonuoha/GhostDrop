@@ -112,10 +112,3 @@ export function countdownSegments(remainingMs: number): CountdownSegment[] {
 
   return [{ value: pad(seconds), unit: 's' }]
 }
-
-/** Trims a long note or link to one readable line for a feed card. */
-export function shortenText(value: string, maxLength = 72): string {
-  const singleLine = value.replace(/\s+/g, ' ').trim()
-  if (singleLine.length <= maxLength) return singleLine
-  return `${singleLine.slice(0, maxLength - 1).trimEnd()}...`
-}

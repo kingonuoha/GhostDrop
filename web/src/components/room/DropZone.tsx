@@ -1,7 +1,8 @@
-import { useRef } from 'react'
-import type { RefObject } from 'react'
-import { CloudUpload, Plus } from 'lucide-react'
+import { useRef, useState } from 'react'
+import type { DragEvent, RefObject } from 'react'
+import { ClipboardPaste, CloudUpload, Plus } from 'lucide-react'
 import { cn } from '../../lib/cn'
+import { DROPZONE_OVER_LABEL, DROPZONE_PASTE_HINT } from '../../lib/copyDeck'
 
 type DropZoneProps = {
   onFiles: (files: File[]) => void
@@ -13,10 +14,19 @@ type DropZoneProps = {
   className?: string
 }
 
+function carriesFiles(event: DragEvent<HTMLDivElement>): boolean {
+  return Array.from(event.dataTransfer.types).includes('Files')
+}
+
 /**
  * Cobalt card dropzone. One big target: the whole zone opens the picker, so a
  * grandma has one obvious button and the keyboard has one obvious stop.
  * Layout reference: docs/design/ghostdrop_ultra_clean_desktop_hub_grandma_edition.
+ *
+ * The card is also a real drop target. A drop here stops the event, so the
+ * window level handler never sends the same files a second time.
+ * Source: docs/tasks/step-17-v020-first-run-pending-drop-and-uploads/brief.md
+ * section 9.
  */
 export function DropZone({
   onFiles,
@@ -28,6 +38,8 @@ export function DropZone({
 }: DropZoneProps) {
   const localRef = useRef<HTMLInputElement>(null)
   const pickerRef = inputRef ?? localRef
+  const depthRef = useRef(0)
+  const [over, setOver] = useState(false)
 
   const handleChange = (files: FileList | null) => {
     if (!files || files.length === 0) return
@@ -36,12 +48,56 @@ export function DropZone({
     if (pickerRef.current) pickerRef.current.value = ''
   }
 
+  const handleEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    event.stopPropagation()
+    depthRef.current += 1
+    setOver(true)
+  }
+
+  const handleOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (!carriesFiles(event)) return
+    event.stopPropagation()
+    depthRef.current = Math.max(0, depthRef.current - 1)
+    if (depthRef.current === 0) setOver(false)
+  }
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!carriesFiles(event)) return
+    event.preventDefault()
+    event.stopPropagation()
+    depthRef.current = 0
+    setOver(false)
+
+    const files = Array.from(event.dataTransfer.files)
+    if (files.length > 0) onFiles(files)
+  }
+
+  const resetDrag = () => {
+    depthRef.current = 0
+    setOver(false)
+  }
+
   return (
     <div
       className={cn(
-        'relative rounded-[24px] border border-white/15 bg-white/10 p-5 text-center transition-colors duration-200 hover:bg-white/15 sm:p-7',
+        'relative rounded-[24px] border bg-white/10 p-5 text-center transition-colors duration-200 sm:p-7',
+        over ? 'border-brand-lime bg-white/20' : 'border-white/15 hover:bg-white/15',
         className,
       )}
+      onDragEnter={handleEnter}
+      onDragOver={handleOver}
+      onDragLeave={handleLeave}
+      onDrop={handleDrop}
+      onDragEnd={resetDrag}
     >
       <input
         ref={pickerRef}
@@ -70,7 +126,18 @@ export function DropZone({
           </span>
         </span>
 
-        <span className="text-sm font-semibold text-white/90">{helper}</span>
+        <span className="text-sm font-semibold text-white/90">
+          {over ? DROPZONE_OVER_LABEL : helper}
+        </span>
+
+        {/*
+          A phone keyboard rarely pastes a file, so the hint is desktop only.
+          Source: docs/02-brand-persona-and-copy.md section 2.4 rule 5.
+        */}
+        <span className="mt-1 hidden items-center justify-center gap-1.5 text-xs font-semibold text-white/80 md:inline-flex">
+          <ClipboardPaste size={13} strokeWidth={2} aria-hidden="true" />
+          <span>{DROPZONE_PASTE_HINT}</span>
+        </span>
       </button>
     </div>
   )
