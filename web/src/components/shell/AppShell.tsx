@@ -2,10 +2,12 @@ import { lazy, Suspense, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { InstallNudgeModal } from '../pwa/InstallNudgeModal'
 import { FeedbackModal } from '../feedback/FeedbackModal'
+import { GuidedTour } from '../tour/GuidedTour'
 import { DesktopTopPillBar } from '../nav/DesktopTopPillBar'
 import { MobileBottomDock } from '../nav/MobileBottomDock'
 import { MobileStatusHeader } from '../nav/MobileStatusHeader'
 import { sweepExpiredShareHandoffOnce } from '../../lib/shareHandoff'
+import { ShareIntakeHost } from '../pwa/ShareIntakeHost'
 import { RoomShellSync } from './RoomShellSync'
 import { ShellProvider, useShell } from './ShellProvider'
 
@@ -41,6 +43,12 @@ function ShellChrome({ children }: AppShellProps) {
   return (
     <div className="min-h-dvh bg-brand-canvas text-brand-ink">
       <RoomShellSync />
+      {/*
+        One claim host for every route, so a share that returns to a room or a
+        join page is still picked up. It renders nothing. Source: decisions.md
+        D-028 item 2.
+      */}
+      <ShareIntakeHost />
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-brand-ink focus:px-5 focus:py-3 focus:text-sm focus:font-semibold focus:text-white"
@@ -72,6 +80,14 @@ function ShellChrome({ children }: AppShellProps) {
           <QrScannerModal mode={scannerMode} onClose={closeScanner} />
         </Suspense>
       ) : null}
+
+      {/*
+        The tour portals onto its own top layer above the nav, the dock, the
+        toast, the nudge and the camera, so DOM order here does not decide what
+        covers what. It reads the shell and the room, so both providers must be
+        above it. Source: decisions.md D-027 item 5.
+      */}
+      <GuidedTour />
     </div>
   )
 }

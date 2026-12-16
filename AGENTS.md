@@ -105,7 +105,7 @@ Agents keep full use of the shell for builds, tests, git, probes and read-only i
 
 ## 5. Versioning and GitHub Main-Branch Bump Rule (P0)
 
-1. **Current Baseline Version:** `0.18` (`v0.18`), synced in `web/package.json` (`"version": "0.18"`) and `APP_VERSION = '0.18'` in `web/src/lib/constants.ts`. Step 11 shipped 0.14, step 15 shipped 0.18 with the GD2 binary token and the acoustic pairing channel, and every batch since 0.14 added zero dependencies.
+1. **Current Baseline Version:** `0.22` (`v0.22`), synced in `web/package.json` (`"version": "0.22"`) and `APP_VERSION = '0.22'` in `web/src/lib/constants.ts`. Step 11 shipped 0.14, step 15 shipped 0.18 with the GD2 binary token and the acoustic pairing channel, step 16 shipped 0.19 with plain text fidelity and honest connection copy, step 17 shipped 0.20 with the in-memory pending drop, first run hierarchy and upload hints, step 18 shipped 0.21 with the replayable guided tour, step 19 shipped 0.22 with the room-preserving share target and per item teleport counter, and every batch since 0.14 added zero dependencies. Cross network TURN relay is deferred in `plans/deferred-cross-network-relay.md`.
 2. **Navbar Display:** Render the baseline as small display text directly beside the `GhostDrop` wordmark in `<Logo />` on both Desktop (`DesktopTopPillBar`) and Mobile (`MobileStatusHeader`). The version is read from `APP_VERSION`, never hardcoded in a component.
 3. **Version Anatomy (`<whole>.<decimal>`):**
    - **Whole number (`X` in `X.Y`):** Increments whenever a **new dependency** is installed in `web/package.json` (and resets `.Y` to `.0`, or `.1` for the first task in that major version).

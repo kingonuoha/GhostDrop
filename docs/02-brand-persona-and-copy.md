@@ -36,7 +36,7 @@
 - **Right Card Title (`Laroka`):** `Pick what to send`
 - **Card Step Numbers:** The `<OrbBadge>` circle carries `1` on the pairing card and `2` on the send card. Card titles never repeat the number as `1.` or `2.` text.
 - **Primary File Button (`Plus` SVG icon):** `Choose Photos or Files`
-- **Dropzone Helper:** `Or drag files right here`
+- **Dropzone Helper:** `Or drag files right here` (swapped for `Drop it right here` only while a drag is over the card, with the desktop only `Paste works too` hint beneath it; both live in 2.4)
 - **Text Box Placeholder:** `Type or paste a link or note...`
 - **Send Button (`ArrowRight` SVG icon):** `Send`
 - **Timer Presets (Plain English):**
@@ -122,6 +122,100 @@ Offline linking rules:
 8. **The compact card explains itself in four words.** `PAIRING_SHORT_CODE_NOTE` (`Short code, quick scan`) sits under the offline QR, so the smaller code reads as a gift rather than a puzzle. `Copy invite code` stays a short action, and the paste row keeps its own short placeholder (`Or paste reply code...`) instead of a full sentence.
 9. **Code only leaves the device, files stay on the wireless network.** Every sound or share path carries its own note beside it: `OFFLINE_SOUND_NOTE` under the sound controls, `OFFLINE_SHARE_NOTE` under the share action, both saying the same thing in the same short shape (`... sends the pairing code only. Your files go over Wi-Fi.`). `OFFLINE_SHARE_INVITE_CTA` (`Share invite`) follows the same rule, and the note never appears without the path and the path never appears without the note.
 
+### 2.3 Composer Hint and Connection Help
+
+| Key | Copy |
+| :--- | :--- |
+| `CONNECTION_HELP_CTA` | `Connection help` |
+| `CONNECTION_HELP_SAME_WIFI` | `Same Wi-Fi is the fastest route.` |
+| `CONNECTION_HELP_FIREWALL` | `A VPN or office firewall can block the link. Try turning it off for a moment.` |
+| `CONNECTION_OFFLINE_CTA` | `Use same Wi-Fi instead` |
+| `COMPOSER_HINT` | `Press Enter to send. Press Shift and Enter for a new line.` |
+
+Connection help rules:
+
+1. The help is two short lines only. It never promises a relay or a different network route.
+2. `Use same Wi-Fi instead` is a quiet secondary action, not a second filled button.
+3. The composer hint is screen reader only. It is never visible on mobile, where Enter inserts a new line.
+4. Cross network relay is deferred. Do not add `Direct link`, `Safe relay`, or a relay helper line to the active copy deck.
+
+### 2.4 First Run, Pending Drop and Upload Hints
+
+| Key | Copy |
+| :--- | :--- |
+| `PENDING_EYEBROW` | `Waiting to send` |
+| `PENDING_TITLE` | `Your drop is ready` |
+| `PENDING_BODY_WAITING` | `It sends itself the moment your other screen joins.` |
+| `PENDING_BODY_SENDING` | `Sending now...` |
+| `PENDING_STATUS_WAITING` | `Waiting for a connection` |
+| `PENDING_STATUS_SENDING` | `Sending now...` |
+| `PENDING_CONNECT_CTA` | `Scan to connect` |
+| `PENDING_ADD_CTA` | `Pick another file` |
+| `PENDING_CLEAR_CTA` | `Clear this drop` |
+| `PENDING_MORE_FILES` | `and {count} more files` |
+| `SEND_CARD_COLLAPSED_TITLE` | `Pick something to send first` |
+| `SEND_CARD_COLLAPSED_BODY` | `It waits here until your other screen joins.` |
+| `SEND_CARD_HIDE_CTA` | `Hide` |
+| `DROPZONE_PASTE_HINT` | `Paste works too` |
+| `DROPZONE_OVER_LABEL` | `Drop it right here` |
+
+First run rules:
+
+1. One lead action per state. Not linked means pairing leads. Linked means sending leads. A pending drop means the pending card and the QR lead.
+2. Desktop keeps both cards visible. Mobile collapses the send card behind one tap.
+3. The pending card never hides what is queued. It names the files and the note, and every item can be removed.
+4. The QR ring pulse stops under reduced motion. The status pill always carries the words.
+5. `Drop it right here` replaces the drag helper only while a drag is over the card. `Paste works too` is a desktop hint.
+6. `PENDING_MORE_FILES` is a template, never a finished line. Render it through the `pendingMoreFilesLabel` helper so the fourth row reads `and 1 more file` at one extra file and `and N more files` above that. The pending card shows three file rows and folds the rest into this row.
+7. Waiting is never an error and never a celebration. The pending card carries no exclamation mark, no warning red, and no spinner while the other screen is away: the status pill says the wait, and the auto send says the outcome.
+
+### 2.5 Guided Tour
+
+| Key | Copy |
+| :--- | :--- |
+| `TOUR_STEP_PAIRING_TITLE` | `Start with this code` |
+| `TOUR_STEP_PAIRING_BODY` | `Open GhostDrop on your other screen and scan it. Or type the six letters.` |
+| `TOUR_STEP_SEND_TITLE` | `Pick what to send` |
+| `TOUR_STEP_SEND_BODY` | `Choose a photo or file, or paste a note. It lands on your other screen.` |
+| `TOUR_STEP_TTL_TITLE` | `Watch it clean up` |
+| `TOUR_STEP_TTL_BODY` | `Pick a timer. The default 50 minutes keeps your screens tidy.` |
+| `TOUR_STEP_OFFLINE_TITLE` | `No internet? Link directly` |
+| `TOUR_STEP_OFFLINE_BODY` | `On the same Wi-Fi or hotspot, GhostDrop can link with no internet at all.` |
+| `TOUR_NEXT_CTA` | `Next` |
+| `TOUR_BACK_CTA` | `Back` |
+| `TOUR_DONE_CTA` | `Done` |
+| `TOUR_SKIP_CTA` | `Skip tour` |
+| `TOUR_HELP_LABEL` | `Show me around` |
+| `TOUR_DIALOG_LABEL` | `GhostDrop quick tour` |
+| `TOUR_STEP_COUNTER` | `{current} of {total}` |
+
+Tour rules:
+
+1. The tour auto shows once on a clean hub and never returns without `Show me around`.
+2. It never runs behind the launch gate, on a share claim boot, on a room route, or while a peer is linked or a drop is waiting.
+3. Four steps, no more. The counter reads `1 of 4`, never `Step 1`, and always renders through `tourStepCounter(current, total)` so the raw template never reaches the screen.
+4. The spotlight is a 2px Acid Lime (`#CDF22B`) ring with a 2px Jet Ink (`#0D0F12`) inner edge on a Jet Ink scrim, never a colour wash over the highlighted card. The pair keeps the ring readable on the lime code card and on light cards, and it snaps between steps without a pulse or a bounce.
+5. `Next` is the primary control and becomes `Done` on the last step. `Skip tour` is always visible and is never hidden behind a menu.
+6. The mobile tooltip is a bottom sheet. The desktop tooltip is 380px wide, anchored near the highlight.
+7. Zero emojis, zero em dashes.
+
+### 2.6 Share Target Hint and Public Counter
+
+| Key | Copy |
+| :--- | :--- |
+| `SHARE_HINT_TITLE` | `Share straight from your gallery` |
+| `SHARE_HINT_BODY_INSTALLED` | `Share a photo from any app and pick GhostDrop. It lands in your open room.` |
+| `SHARE_HINT_BODY_NOT_INSTALLED` | `Add GhostDrop to your home screen, then share photos straight from your gallery.` |
+| `SHARE_HINT_FOOTNOTE` | `Works on Android, ChromeOS, and Edge. iPhone and Firefox do not offer share targets.` |
+| `TELEPORT_COUNTER_LABEL` | `files and notes teleported safely` |
+
+Share hint rules:
+
+1. The hint states the platform truth. It never promises iOS or Firefox support.
+2. On the hub, the hint only renders when the app is installed. How It Works always shows the info variant.
+3. The public counter says `files and notes`, so a note is counted beside a file.
+4. The aria label reads `Over {count} files and notes teleported safely with zero accounts or tracking`.
+
 ---
 
 ## 3. Playful Success Messages (Joyful Acid Lime `#CDF22B` Cards/Toasts + SVG Icons)
@@ -137,6 +231,8 @@ Offline linking rules:
 | `SUCCESS_SHARED` | `Share2` | `Off it goes!` | `Handed straight to your share sheet.` | `Done` |
 | `SUCCESS_FILE_SENT` | `Check` | `All sent!` | `{fileName} is ready on your other screen.` | `Save` |
 | `SUCCESS_FILE_RECEIVED` | `Download` | `New file arrived!` | `{fileName} just landed on your screen.` | `Save` |
+| `SUCCESS_SHARE_CAUGHT` | `Inbox` | `Caught it from your share sheet!` | `It will send as soon as your other screen joins.` | `Got It` |
+| `SUCCESS_SHARE_SENT` | `Send` | `Sent to your open room!` | `Your share went straight to the other screen.` | `Done` |
 | `SUCCESS_DROP_AND_NUKE` | `Sparkles` | `Sent and cleaned up!` | `{fileName} is safe on your computer and removed here.` | `Done` |
 | `SUCCESS_PWA_INSTALLED` | `Download` | `Added to your phone!` | `Next time, open GhostDrop right from your home screen.` | `Great!` |
 | `INFO_OFFLINE_READY` | `Wifi` | `Offline link ready!` | `No internet needed. Scan the QR code, then scan the reply QR from your other screen.` | `Got It` |
@@ -150,14 +246,19 @@ Offline linking rules:
 | :--- | :--- | :--- | :--- | :--- |
 | `ERR_ROOM_NOT_FOUND` | `Ghost` | `Hmm, check that code` | `We could not find #{roomCode}. Check the 6 letters and try again!` | `Try Again` |
 | `ERR_PEER_DISCONNECTED` | `Unplug` | `Screen disconnected` | `Your other screen closed the page. Tap below to reconnect!` | `Reconnect` |
+| `ERR_LINK_BLOCKED` | `ShieldAlert` | `That network is being shy` | `We tried to reach your other screen but the network blocked us. Try again, or put both screens on the same Wi-Fi.` | `Try Again` |
 | `ERR_CAMERA_DENIED` | `CameraOff` | `No camera? No problem!` | `Just type the 6-letter code shown on your other screen below.` | `Type Code` |
 | `ERR_CHUNK_INTERRUPTED` | `RefreshCw` | `Almost there! Tap to retry` | `The connection blinked while sending. Tap below to finish!` | `Send Again` |
 | `ERR_OFFLINE_CODE_INVALID` | `RefreshCw` | `Hmm, check that offline code` | `That offline link code looks incomplete. Copy it again from your other screen!` | `Try Again` |
 | `ERR_MIC_DENIED` | `MicOff` | `Microphone is off` | `No problem! Scan the reply code with your camera or paste it below.` | `Got It` |
 | `ERR_COPY_BLOCKED` | `RefreshCw` | `Almost there! Tap to retry` | `Your browser held on to the code. Tap copy once more!` | `Try Again` |
 | `ERR_CLIPBOARD_BLOCKED` | `ClipboardX` | `Almost there! Tap to retry` | `Your browser blocked that copy. Tap once more!` | `Try Again` |
+| `ERR_SHARE_MISSED` | `RefreshCw` | `That share slipped away` | `Pick the file again, or drop it right here. Nothing was kept.` | `Pick a file` |
+| `ERR_NOTE_TOO_LONG` | `FileWarning` | `That note is a little big` | `Try splitting it into two notes, or send it as a text file.` | `Got It` |
 | `WARN_TTL_EXPIRING_SOON` | `Clock` | `Disappearing in 1 minute` | `Save {itemName} now if you still want to keep it!` | `Save Now` |
 | `INFO_TTL_EXPIRED` | `Sparkles` | `Poof! All gone.` | `50 minutes passed, so we cleaned up {itemName} for you.` | `Okay` |
 | `EMPTY_FEED_STATE` | `FolderPlus` | `Nothing sent yet` | `Pick a photo, file, or note to send it across!` | `Choose File` |
 
 Copy scope note: `ERR_COPY_BLOCKED` belongs to the room code only. `ERR_CLIPBOARD_BLOCKED` covers a blocked note or picture copy on a feed card, so the words always name the thing the user actually tapped.
+
+Note budget note: a note is capped at 64 KiB of UTF-8 text. The content is never truncated silently. An oversized note raises `ERR_NOTE_TOO_LONG` and the typed text stays in the composer, so nothing the reader wrote is lost.

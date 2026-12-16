@@ -73,6 +73,12 @@ type RoomCodeCardProps = {
   onAcceptReplyCode?: (raw: string) => boolean | Promise<boolean>
   /** Switches this room to the direct link without waiting for a timeout. */
   onActivateOffline?: () => void
+  /**
+   * True while a pending drop waits for a peer. The QR panel keeps a soft
+   * Cobalt halo that breathes, and the code itself never moves, so a camera can
+   * still lock on. Source: decisions.md D-026 item 3.
+   */
+  isWaitingForLink?: boolean
 }
 
 /**
@@ -103,6 +109,7 @@ export function RoomCodeCard({
   onOpenReplyScanner,
   onAcceptReplyCode,
   onActivateOffline,
+  isWaitingForLink = false,
 }: RoomCodeCardProps) {
   const [view, setView] = useState<PairingView>('online')
   const [copied, setCopied] = useState(false)
@@ -223,7 +230,12 @@ export function RoomCodeCard({
           </p>
 
           <div className="relative flex w-full flex-col items-center gap-1.5">
-            <div className="relative flex aspect-square w-full max-w-[272px] items-center justify-center rounded-[24px] bg-brand-surface p-3 shadow-soft">
+            <div
+              className={cn(
+                'relative flex aspect-square w-full max-w-[min(272px,calc(100%_-_12px))] items-center justify-center rounded-[24px] bg-brand-surface p-3 shadow-soft',
+                isWaitingForLink && 'pending-qr-ring',
+              )}
+            >
               {offlineInviteToken ? (
                 <QRCodeSVG
                   value={offlineJoinUrl}
@@ -274,7 +286,12 @@ export function RoomCodeCard({
           rescue path one quiet tap below the code.
         */
         <div id="pairing-online-view" className="relative flex w-full flex-col items-center gap-6">
-          <div className="relative flex aspect-square w-full max-w-[212px] items-center justify-center rounded-[24px] bg-brand-surface p-3 shadow-soft">
+          <div
+            className={cn(
+              'relative flex aspect-square w-full max-w-[212px] items-center justify-center rounded-[24px] bg-brand-surface p-3 shadow-soft',
+              isWaitingForLink && 'pending-qr-ring',
+            )}
+          >
             <QRCodeSVG
               value={joinUrl}
               size={168}
@@ -318,6 +335,7 @@ export function RoomCodeCard({
 
           <button
             type="button"
+            data-tour="offline-link"
             onClick={openOfflineView}
             aria-expanded={isOfflineView}
             aria-controls="pairing-offline-view"

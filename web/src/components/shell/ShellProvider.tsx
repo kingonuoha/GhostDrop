@@ -1,10 +1,15 @@
 /**
- * Shell coordination for the mobile dock, the status header, QR modal, and feedback modal.
- * Source: docs/01-wireframe-and-pages.md sections 1 and 2, decisions.md D-008, D-018.
+ * Shell coordination for the mobile dock, the status header, QR modal, feedback
+ * modal, and the guided tour.
+ * Source: docs/01-wireframe-and-pages.md sections 1 and 2, decisions.md D-008,
+ * D-018, D-027.
  *
  * The dock is global chrome, so it cannot read a page's room directly. Pages
  * publish their live room state here and register two small actions: focusing
  * the note composer and applying an auto-delete preset to the open room.
+ *
+ * One overlay at a time: the tour, the camera and the feedback modal are three
+ * modal surfaces, so opening one closes the others.
  */
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
@@ -16,6 +21,9 @@ export type RoomPresenceStatus = 'connecting' | 'linked' | 'waiting' | 'error'
 
 /** Which handshake step the camera modal is serving. */
 export type ScannerMode = 'join' | 'reply'
+
+/** Where a tour open came from, so the replay entry points stay countable. */
+export type TourSource = 'auto' | 'desktop' | 'mobile' | 'how_it_works' | 'unknown'
 
 export type RoomPresence = {
   code: string
@@ -46,6 +54,11 @@ export type ShellContextValue = {
   feedbackOpen: boolean
   openFeedback: () => void
   closeFeedback: () => void
+  /** Replayable guided tour. The tour component owns completion, not this. */
+  tourOpen: boolean
+  tourSource: TourSource
+  openTour: (source?: TourSource) => void
+  closeTour: () => void
 }
 
 const ShellContext = createContext<ShellContextValue | null>(null)
@@ -60,6 +73,8 @@ export function ShellProvider({ children }: ShellProviderProps) {
   const [scannerOpen, setScannerOpen] = useState(false)
   const [scannerMode, setScannerMode] = useState<ScannerMode>('join')
   const [feedbackOpen, setFeedbackOpen] = useState(false)
+  const [tourOpen, setTourOpen] = useState(false)
+  const [tourSource, setTourSource] = useState<TourSource>('unknown')
 
   const composerRef = useRef<(() => void) | null>(null)
   const ttlHandlerRef = useRef<((preset: TtlPreset) => void) | null>(null)
@@ -110,6 +125,20 @@ export function ShellProvider({ children }: ShellProviderProps) {
   const openFeedback = useCallback(() => setFeedbackOpen(true), [])
   const closeFeedback = useCallback(() => setFeedbackOpen(false), [])
 
+  /**
+   * Safe from any route: it never navigates and never reads the room. It clears
+   * the other two modal surfaces so only one is ever on screen, and it writes no
+   * storage because the tour component owns completion.
+   */
+  const openTour = useCallback((source: TourSource = 'unknown') => {
+    setTourSource(source)
+    setTourOpen(true)
+    setScannerOpen(false)
+    setFeedbackOpen(false)
+  }, [])
+
+  const closeTour = useCallback(() => setTourOpen(false), [])
+
   const value = useMemo<ShellContextValue>(
     () => ({
       presence,
@@ -127,6 +156,10 @@ export function ShellProvider({ children }: ShellProviderProps) {
       feedbackOpen,
       openFeedback,
       closeFeedback,
+      tourOpen,
+      tourSource,
+      openTour,
+      closeTour,
     }),
     [
       presence,
@@ -144,6 +177,10 @@ export function ShellProvider({ children }: ShellProviderProps) {
       feedbackOpen,
       openFeedback,
       closeFeedback,
+      tourOpen,
+      tourSource,
+      openTour,
+      closeTour,
     ],
   )
 

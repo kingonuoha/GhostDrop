@@ -17,7 +17,8 @@ import type { EphemeralItem } from '../../lib/p2p'
 import { cn } from '../../lib/cn'
 import { buildFeedback } from '../../lib/copyDeck'
 import { canNativeShare } from '../../lib/device'
-import { formatFileSize, formatTimeLeft, shortenText } from '../../lib/format'
+import { formatFileSize, formatTimeLeft } from '../../lib/format'
+import { textLineCount } from '../../lib/text'
 import { NestedPillButton } from '../brand/NestedPillButton'
 import { SquiggleCardBg } from '../brand/SquiggleCardBg'
 import { Numerals } from '../ui/Numerals'
@@ -245,7 +246,10 @@ export function TransferCard({
       safeUrl = null
     }
 
-    const isLong = value.length > 72
+    const lineCount = textLineCount(value)
+    // Six fitted lines or a long single line both earn the expand action. The
+    // characters never change: expanding only removes the layout clamp.
+    const canExpand = lineCount > 6 || value.length > 240
     const Icon = safeUrl ? Link2 : ClipboardCheck
 
     return (
@@ -267,17 +271,24 @@ export function TransferCard({
             <Icon size={22} strokeWidth={2} aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            {isLong && expanded ? (
-              <p className="break-words whitespace-pre-wrap text-sm font-bold leading-snug text-brand-ink">
+            {/*
+              A note keeps its line breaks, blank lines, leading spaces and tabs
+              at every length. Only the six line window is layout: the collapsed
+              paragraph clamps, the expanded one does not, and both render the
+              exact stored characters.
+              Source: decisions.md D-025, docs/06-protocol-and-tech-spec.md 3.
+            */}
+            {canExpand && !expanded ? (
+              <p className="line-clamp-6 whitespace-pre-wrap break-words [tab-size:2] text-sm font-bold leading-snug text-brand-ink">
                 {value}
               </p>
             ) : (
-              <p className="break-words text-sm font-bold leading-snug text-brand-ink">
-                {shortenText(value)}
+              <p className="whitespace-pre-wrap break-words [tab-size:2] text-sm font-bold leading-snug text-brand-ink">
+                {value}
               </p>
             )}
 
-            {isLong ? (
+            {canExpand ? (
               <button
                 type="button"
                 aria-expanded={expanded}

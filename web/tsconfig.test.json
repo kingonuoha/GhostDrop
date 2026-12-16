@@ -17,6 +17,10 @@
     "test/**/*.ts",
     "src/lib/p2p/compactSdp.ts",
     "src/lib/p2p/errors.ts",
+    "src/lib/shareHandoff.ts",
+    "src/lib/shareQuery.ts",
+    "src/lib/shareReturn.ts",
+    "src/lib/text.ts",
     "src/types/protocol.ts"
   ]
 }

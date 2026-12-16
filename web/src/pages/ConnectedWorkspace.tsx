@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { Ghost, Unplug, Wifi } from 'lucide-react'
+import { Ghost, ShieldAlert, Unplug, Wifi } from 'lucide-react'
 import { SquiggleCardBg } from '../components/brand/SquiggleCardBg'
 import { ConnectionBridge } from '../components/room/ConnectionBridge'
+import { ConnectionHelp } from '../components/room/ConnectionHelp'
 import { DropOverlay } from '../components/room/DropOverlay'
 import { DropZone } from '../components/room/DropZone'
 import { OfflineLinkCard } from '../components/room/OfflineLinkCard'
+import { PendingDropCard } from '../components/room/PendingDropCard'
 import { RoomToast } from '../components/room/RoomToast'
 import { TextComposer } from '../components/room/TextComposer'
 import { TransferFeed } from '../components/room/TransferFeed'
@@ -15,9 +17,17 @@ import { FeedbackCard } from '../components/ui/FeedbackCard'
 import { useClipboardPaste } from '../hooks/useClipboardPaste'
 import { useFileDropTarget } from '../hooks/useFileDropTarget'
 import { useJoinUrl } from '../hooks/useJoinUrl'
-import { buildFeedback } from '../lib/copyDeck'
+import { usePendingDrop } from '../hooks/usePendingDrop'
+import { usePendingDropFlush } from '../hooks/usePendingDropFlush'
+import { buildFeedback, CONNECTION_OFFLINE_CTA } from '../lib/copyDeck'
 import { peerDisplayName } from '../lib/device'
-import { takePendingDrop } from '../lib/pendingDrop'
+import {
+  addPendingFiles,
+  clearPendingDrop,
+  removePendingFile,
+  setPendingText,
+} from '../lib/pendingDrop'
+import { normalizeTextPayload } from '../lib/text'
 
 /**
  * Screen 2: the connected workspace.
@@ -56,8 +66,10 @@ export function ConnectedWorkspace() {
     ? peerDisplayName(firstPeer.deviceType, localDeviceType)
     : 'your other screen'
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const { publishPresence, openScanner } = useShell()
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  const { publishPresence, openScanner, registerComposer } = useShell()
   const { joinUrl, offlineJoinUrl } = useJoinUrl(code, room.offlineInviteToken)
+  const pending = usePendingDrop()
 
   // Keeps the compact mobile header pill in step with this room.
   useEffect(() => {
@@ -76,24 +88,49 @@ export function ConnectedWorkspace() {
     return () => publishPresence(null)
   }, [publishPresence, code, isLinked, firstPeer, localDeviceType, status])
 
-  // A drop picked on the hub before the link existed rides along in memory.
-  useEffect(() => {
-    if (!isLinked) return
-    const pending = takePendingDrop()
-    if (!pending) return
-    if (pending.files.length > 0) void sendFiles(pending.files)
-    if (pending.text) void sendText(pending.text)
-  }, [isLinked, sendFiles, sendText])
+  // The pending store is the single consumer of a pre link drop: it sends the
+  // queue the moment a peer joins, and it also picks up a drop that appears
+  // while the room is already linked.
+  usePendingDropFlush({ isLinked, sendFiles, sendText })
+
+  // Dock Send tab: focus this page's note field instead of navigating to `/`,
+  // which would change the session role of a guest.
+  useEffect(
+    () =>
+      registerComposer(() => {
+        const input = noteRef.current
+        if (!input) return
+        input.scrollIntoView({ block: 'center' })
+        input.focus({ preventScroll: true })
+      }),
+    [registerComposer],
+  )
 
   const handleFiles = useCallback(
     (files: File[]) => {
       if (files.length === 0) return
+      if (!isLinked) {
+        // No peer yet, so the drop waits in the pending card instead of raising
+        // a disconnected notice about a screen that never closed.
+        addPendingFiles(files)
+        return
+      }
       void sendFiles(files)
     },
-    [sendFiles],
+    [isLinked, sendFiles],
   )
 
-  const handleNote = useCallback((text: string) => sendText(text), [sendText])
+  const handleNote = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (!isLinked) {
+        const value = normalizeTextPayload(text)
+        if (value.length > 0) setPendingText(value)
+        return true
+      }
+      return sendText(text)
+    },
+    [isLinked, sendText],
+  )
 
   const isDragging = useFileDropTarget({ onFiles: handleFiles })
   useClipboardPaste({ onFiles: handleFiles, onText: (text) => void handleNote(text) })
@@ -109,11 +146,31 @@ export function ConnectedWorkspace() {
     connectionError && status !== 'reconnecting' && !offlineHandshaking
       ? buildFeedback(connectionError, { roomCode: code ?? undefined })
       : null
-  const failureIcon = connectionError === 'ERR_ROOM_NOT_FOUND' ? Ghost : Unplug
+  // Each failure key keeps the icon its copy deck row names, so a timeout card
+  // never carries the closed page icon. Source: docs/02-brand-persona-and-copy.md 4.
+  const failureIcon =
+    connectionError === 'ERR_ROOM_NOT_FOUND'
+      ? Ghost
+      : connectionError === 'ERR_LINK_BLOCKED'
+        ? ShieldAlert
+        : Unplug
 
   return (
     <div className="flex flex-col gap-5 md:gap-6">
       <h1 className="sr-only">Connected Room {code ? `#${code}` : ''}</h1>
+
+      {pending && !isLinked ? (
+        <PendingDropCard
+          pending={pending}
+          isLinked={isLinked}
+          onConnect={() => openScanner('join')}
+          onAddFiles={() => fileInputRef.current?.click()}
+          onRemoveFile={removePendingFile}
+          onClearText={() => setPendingText('')}
+          onCancel={clearPendingDrop}
+        />
+      ) : null}
+
       <ConnectionBridge
         code={code}
         status={status}
@@ -121,6 +178,7 @@ export function ConnectedWorkspace() {
         localDeviceType={localDeviceType}
         localDeviceName={localDeviceName}
         joinUrl={room.isOfflineDirect ? offlineJoinUrl : joinUrl}
+        defaultQrOpen={Boolean(pending) && !isLinked}
       />
 
       {!isLinked && room.offlineStep === 'guest-showing-reply' ? (
@@ -154,6 +212,12 @@ export function ConnectedWorkspace() {
         />
       ) : null}
 
+      {/*
+        One offline action per state, never two. A failure renames the existing
+        quiet stone pill to the same Wi-Fi route the card's body names, so the
+        recovery path sits under the card that raised it.
+        Source: plans/ux-connection-recovery-master-plan.md section 4 item 3.
+      */}
       {!isLinked && (failure || room.isOfflineDirect) ? (
         <button
           type="button"
@@ -164,8 +228,12 @@ export function ConnectedWorkspace() {
           className="inline-flex min-h-[44px] items-center justify-center gap-2 self-start rounded-full bg-brand-stone px-4 text-sm font-semibold text-brand-ink transition-colors hover:bg-brand-line"
         >
           <Wifi size={16} strokeWidth={2} aria-hidden="true" />
-          <span>Link Offline (QR or Code)</span>
+          <span>{failure ? CONNECTION_OFFLINE_CTA : 'Link Offline (QR or Code)'}</span>
         </button>
+      ) : null}
+
+      {!isLinked && (failure || room.isOfflineDirect) ? (
+        <ConnectionHelp className="self-start" />
       ) : null}
 
       <div className="grid items-start gap-5 md:grid-cols-12 md:gap-6">
@@ -193,7 +261,9 @@ export function ConnectedWorkspace() {
 
           <TextComposer
             inputId="room-note"
+            inputRef={noteRef}
             onSend={handleNote}
+            onFilesPaste={handleFiles}
             className="relative"
           />
 
@@ -226,7 +296,21 @@ export function ConnectedWorkspace() {
       </div>
 
       <DropOverlay visible={isDragging} />
-      <RoomToast feedback={feedback} onDismiss={dismissFeedback} />
+      {/*
+        A missed share recovers through this room's picker. Any other key keeps
+        the plain acknowledgement its copy deck row names.
+      */}
+      <RoomToast
+        feedback={feedback}
+        onDismiss={dismissFeedback}
+        onAction={
+          feedback?.key === 'ERR_SHARE_MISSED'
+            ? () => {
+                fileInputRef.current?.click()
+              }
+            : undefined
+        }
+      />
     </div>
   )
 }

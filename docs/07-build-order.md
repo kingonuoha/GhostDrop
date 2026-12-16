@@ -4,7 +4,7 @@
 
 ---
 
-## Step-by-Step Build Sequence (15 Gates)
+## Step-by-Step Build Sequence (21 Gates)
 
 1. **Step 1: Stage UI Design Import and Audit (`ghostdrop-orchestrator`)**
    - Verify Stage/Stitch design exports are placed in `design/` or `docs/design/`.
@@ -51,3 +51,30 @@
    - Compact the pairing card: guest sound CTA plus Copy and Share pills, host Scan and Listen row plus a single inline paste pill, offline QR at 248.
    - Version `0.16` to `0.17` (zero new dependencies). Recorded as D-022.
    - **Status: Signed off PASS.** QA report `docs/tasks/step-15-v017-offline-codec-and-acoustic/qa-report.md` records 0 P0, 0 P1, 5 P2, 10 P3, 31 of 31 tests and all four commands at exit `0`. Real room sound remains a manual two device check.
+16. **Step 16: v0.19 Text Fidelity and Honest Connection Copy (`ghostdrop-backend` -> `ghostdrop-ui-polish` -> `ghostdrop-web` -> `ghostdrop-qa`)**
+    - Replace the single line note input with a formatting safe textarea, normalize CRLF only, cap notes at 64 KiB, and render received notes with preserved new lines, indentation, and tabs at every length.
+    - Replace the wrong `ERR_ROOM_NOT_FOUND` / `ERR_PEER_DISCONNECTED` blame on timeout and signaling errors with `ERR_LINK_BLOCKED`, a same Wi-Fi recovery action, and a two line help disclosure.
+    - Version `0.18` to `0.19` (zero new dependencies).
+    - **Status: PASS WITH MANUAL CHECKS.** QA report `docs/tasks/step-16-v019-text-fidelity-and-connection-copy/qa-report.md` records 0 P0, 0 P1, 3 P2 evidence bundles, 2 P3, 43 of 43 tests and all four commands at exit `0`. Manual checks owed: two device same Wi-Fi run, 360/768/1440 viewport and pointer run, installed PWA plus camera plus offline navigation.
+17. **Step 17: v0.20 First Run Clarity, Pending Drop and Upload Ergonomics (`ghostdrop-web` -> `ghostdrop-ui-polish` -> `ghostdrop-qa`)**
+    - Replace the one shot pending drop with an observable in memory store. A file or note picked before linking stays on the hub, is named in a pending card, pulses the QR ring, and sends itself when a peer joins.
+    - Collapse the mobile send card until one tap, keep desktop two cards, and make paste and drag and drop obvious on the upload card.
+    - Version `0.19` to `0.20` (zero new dependencies).
+    - **Status: PASS WITH MANUAL CHECKS.** QA report `docs/tasks/step-17-v020-first-run-pending-drop-and-uploads/qa-report.md` records 0 P0, 0 P1, 0 P2, 4 P3, 43 of 43 tests and all four commands at exit `0`. Manual checks owed: M1 to M10 in the report, including the two device auto send, duplicate guard, share target, camera, clipboard, drag, offline handshake and TTL runs.
+18. **Step 18: v0.21 Replayable Guided Tour (`ghostdrop-web` -> `ghostdrop-ui-polish` -> `ghostdrop-qa`)**
+    - Add a four step spotlight tour that auto shows once on a clean hub, traps focus, respects reduced motion, and never opens on a share claim, a room route, a linked room, or a waiting drop.
+    - Add replay entry points in the desktop top bar, the mobile status header, and How It Works.
+    - Version `0.20` to `0.21` (zero new dependencies).
+    - **Status: PASS WITH MANUAL CHECKS.** QA report `docs/tasks/step-18-v021-guided-tour/qa-report.md` records 0 P0, 0 P1, 0 P2, 8 P3, 43 of 43 tests and all four commands at exit `0`. F-01 and F-02 are closed on measured evidence. F-06 is code fixed with the live scroll re-measure owed. Manual checks still owed: two device transfer and peer guard, iOS safe area and scroll restore, screen reader order, install nudge visual, F-06 live re-measure, and the halted browser re-run list. Browser testing remains halted by owner request.
+19. **Step 19: v0.22 Share Target End To End and Per Item Teleport Counter (`ghostdrop-backend` -> `ghostdrop-web` -> `ghostdrop-qa`)**
+    - Make the service worker return a share to the room URL that was already open, claim on every route, send immediately when linked, and stage a pending drop with the QR open when not.
+    - Preserve link only and title only shares, explain Android only share target support, and count individual files and notes in `/api/stats` and the public badge.
+    - Version `0.21` to `0.22` (zero new dependencies).
+    - **Status: PASS WITH MANUAL CHECKS.** QA report `docs/tasks/step-19-v022-share-target-and-teleport-counter/qa-report.md` records 0 P0, 0 P1, 0 P2, 1 P3, 65 of 65 tests and all four commands at exit `0`. Manual checks owed: all 11 Android WebAPK share scenarios, one live service worker `Location` header, 3 files plus 1 note adding 4 after the cache window, live PostHog body inspection, and 360/768/1024/1440 overflow. Delete the two `step19-probe-note` events in PostHog to remove the +2 counter offset. Browser testing remains halted by owner request.
+20. **Deferred: Cross Network Relay (TURN)**
+    - A provider switched `/api/turn`, client ICE resolver, and `Direct link` / `Safe relay` path chip were designed but not scheduled.
+    - **Status: Deferred by owner on 2026-12-13.** No build task. See `plans/deferred-cross-network-relay.md` for the provider research, capacity math, code design, and the decision gate to resume.
+    - Same Wi-Fi direct transfer remains the active path and must not regress.
+21. **Step 21: Nearby Device Discovery Decision**
+    - An auto detected nearby list is not possible in a browser. `plans/nearby-device-discovery-feasibility.md` records the evidence and the consent rules for a future backend lobby.
+    - **Status: Deferred.** No build task. Revisit only with a new dependency approval and a privacy review.

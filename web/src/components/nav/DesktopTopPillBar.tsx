@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Check, Clock, Plus } from 'lucide-react'
+import { Check, CircleHelp, Clock, MessageSquare, Plus } from 'lucide-react'
 import { TTL_LABELS, TTL_PRESET_ORDER, TTL_SHORT_LABELS } from '../../lib/constants'
+import { TOUR_HELP_LABEL } from '../../lib/copyDeck'
 import { cn } from '../../lib/cn'
 import { isPathActive, isPlainLeftClick, navigate, useRoute } from '../../lib/router'
 import { Logo } from '../brand/Logo'
@@ -19,7 +20,7 @@ const NAV_ITEMS: readonly NavItem[] = [
 
 export function DesktopTopPillBar() {
   const { path } = useRoute()
-  const { openScanner, ttlPreset, selectTtlPreset, openFeedback } = useShell()
+  const { openScanner, ttlPreset, selectTtlPreset, openFeedback, openTour } = useShell()
   const [timerOpen, setTimerOpen] = useState(false)
   const timerButtonRef = useRef<HTMLButtonElement>(null)
   const timerPanelRef = useRef<HTMLDivElement>(null)
@@ -57,7 +58,7 @@ export function DesktopTopPillBar() {
 
   return (
     <div
-      className="sticky top-4 z-40 mx-auto hidden w-full max-w-[1120px] px-6 md:block"
+      className="sticky top-4 z-40 mx-auto hidden w-full max-w-[1120px] px-3 md:block lg:px-6"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && timerOpen) {
           event.preventDefault()
@@ -67,7 +68,7 @@ export function DesktopTopPillBar() {
     >
       <nav
         aria-label="Main"
-        className="flex items-center justify-between gap-3 rounded-full border border-brand-line bg-brand-surface/95 px-4 py-2.5 shadow-soft backdrop-blur-md"
+        className="flex items-center justify-between gap-1 rounded-full border border-brand-line bg-brand-surface/95 px-2 py-2.5 shadow-soft backdrop-blur-md lg:gap-2 lg:px-3"
       >
         <a
           href="/"
@@ -78,9 +79,14 @@ export function DesktopTopPillBar() {
               navigate('/')
             }
           }}
-          className="inline-flex min-h-[44px] items-center rounded-full px-1"
+          className="inline-flex min-h-[44px] items-center rounded-full"
         >
-          <Logo size={32} withWordmark />
+          {/*
+            The wordmark steps down to 1rem between 768 and 1024 so the row keeps
+            44px help and feedback targets without wrapping the scan label. It
+            returns to the 1.35rem display size at lg, where the bar has room.
+          */}
+          <Logo size={32} withWordmark wordmarkClassName="text-[1rem] lg:text-[1.35rem]" />
         </a>
 
         <div className="flex items-center gap-1">
@@ -98,7 +104,7 @@ export function DesktopTopPillBar() {
                   }
                 }}
                 className={cn(
-                  'inline-flex min-h-[44px] items-center rounded-full px-2.5 text-sm font-semibold transition-colors lg:px-3',
+                  'inline-flex min-h-[44px] items-center whitespace-nowrap rounded-full px-1.5 text-[0.8rem] font-semibold transition-colors lg:px-2.5 lg:text-sm',
                   isActive
                     ? 'bg-brand-lime text-brand-ink'
                     : 'text-brand-ink-muted hover:bg-brand-stone hover:text-brand-ink',
@@ -109,12 +115,36 @@ export function DesktopTopPillBar() {
             )
           })}
 
+          {/*
+            Replay entry point, before Feedback so it reads as help rather than
+            account chrome. The icon carries the name for screen readers.
+            Source: decisions.md D-027 item 4.
+          */}
+          <button
+            type="button"
+            onClick={() => openTour('desktop')}
+            aria-label={TOUR_HELP_LABEL}
+            title={TOUR_HELP_LABEL}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-ink-muted transition-colors hover:bg-brand-stone hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt"
+          >
+            <CircleHelp size={18} strokeWidth={2} aria-hidden="true" />
+          </button>
+
           <button
             type="button"
             onClick={openFeedback}
-            className="inline-flex min-h-[44px] items-center rounded-full px-2.5 text-sm font-semibold text-brand-ink-muted transition-colors hover:bg-brand-stone hover:text-brand-ink lg:px-3"
+            aria-label="Share feedback or suggest a feature"
+            title="Feedback"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-brand-ink-muted transition-colors hover:bg-brand-stone hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt xl:w-auto xl:gap-2 xl:px-3"
           >
-            Feedback
+            <MessageSquare size={18} strokeWidth={2} aria-hidden="true" />
+            {/*
+              The word only returns at xl, where the capped bar has room for it.
+              Between 1024 and 1279 the icon carries the name, so the help button
+              and the primary CTA keep their space and the row never overflows.
+              The icon-only button stays a 44px circle.
+            */}
+            <span className="hidden xl:inline">Feedback</span>
           </button>
         </div>
 
@@ -127,7 +157,7 @@ export function DesktopTopPillBar() {
             aria-controls={timerOpen ? 'desktop-timer-menu' : undefined}
             onClick={() => setTimerOpen((open) => !open)}
             className={cn(
-              'inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-brand-line px-3 py-2 text-[0.8rem] font-semibold transition-colors hover:bg-brand-stone hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt',
+              'inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-brand-line px-2.5 py-2 text-[0.8rem] font-semibold transition-colors hover:bg-brand-stone hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-cobalt lg:px-2.5',
               timerOpen ? 'bg-brand-stone text-brand-ink' : 'text-brand-ink-muted',
             )}
           >
@@ -187,7 +217,12 @@ export function DesktopTopPillBar() {
           ) : null}
         </div>
 
-        <NestedPillButton size="sm" icon={Plus} onClick={() => openScanner()}>
+        <NestedPillButton
+          size="sm"
+          icon={Plus}
+          onClick={() => openScanner()}
+          className="shrink-0 whitespace-nowrap px-3"
+        >
           Enter a Code
         </NestedPillButton>
       </nav>

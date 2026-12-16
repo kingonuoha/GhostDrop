@@ -39,6 +39,7 @@ import type {
 import { navigate } from '../lib/router'
 import { buildFeedback } from '../lib/copyDeck'
 import type { RoomFeedback, RoomFeedbackKey } from '../lib/copyDeck'
+import { isTextWithinBudget, normalizeTextPayload, textByteLength } from '../lib/text'
 import {
   canNativeShare,
   detectDeviceType,
@@ -47,6 +48,7 @@ import {
 } from '../lib/device'
 import {
   trackFileTeleported,
+  trackNoteTeleported,
   trackPeerConnected,
   trackRoomCreated,
 } from '../lib/analytics'
@@ -71,6 +73,12 @@ export type GhostSendOptions = {
    * Wired here so the Step 5 "Delete from phone after sending" toggle can use it.
    */
   dropAndNuke?: boolean
+  /**
+   * One report per file, so a batch that partly failed can re-stage exactly the
+   * files that did not land. A callback that throws is ignored on purpose: a
+   * listener's mistake must never break the send loop.
+   */
+  onFileResult?: (file: File, ok: boolean) => void
 }
 
 export interface UseGhostRoomOptions {
@@ -317,15 +325,21 @@ function downloadTextNote(text: string, fileName: string): boolean {
   }
 }
 
-/** Maps a transport or protocol error onto a playful copy deck key. */
-function feedbackKeyForError(code: P2PErrorCode, role: PeerRole): RoomFeedbackKey {
+/**
+ * Maps a transport or protocol error onto a playful copy deck key.
+ *
+ * A timeout or a signaling failure is the network refusing the link, not a
+ * closed page and not a mistyped code, so both roles read the same honest card.
+ * Source: plans/ux-connection-recovery-master-plan.md section 4 item 3.
+ */
+function feedbackKeyForError(code: P2PErrorCode): RoomFeedbackKey {
   switch (code) {
     case 'INVALID_ROOM_CODE':
     case 'ROOM_CODE_UNAVAILABLE':
       return 'ERR_ROOM_NOT_FOUND'
     case 'CONNECT_TIMEOUT':
     case 'SIGNALING_ERROR':
-      return role === 'peer' ? 'ERR_ROOM_NOT_FOUND' : 'ERR_PEER_DISCONNECTED'
+      return 'ERR_LINK_BLOCKED'
     default:
       return 'ERR_CHUNK_INTERRUPTED'
   }
@@ -1386,7 +1400,7 @@ export function useGhostRoom(options: UseGhostRoomOptions = {}): GhostRoom {
 
     const unsubscribeError = engine.on('error', ({ code }) => {
       if (!active) return
-      const key = feedbackKeyForError(code, role)
+      const key = feedbackKeyForError(code)
       if (isConnectionFailure(code)) {
         // A guest with a queued retry stays quiet until the budget is spent.
         if (role === 'peer' && reconnectAttemptsRef.current > 0 && hasRejoinBudget()) return
@@ -1461,7 +1475,7 @@ export function useGhostRoom(options: UseGhostRoomOptions = {}): GhostRoom {
       })
       .catch((error: unknown) => {
         if (!active) return
-        const key = feedbackKeyForError(isP2PError(error) ? error.code : 'SIGNALING_ERROR', role)
+        const key = feedbackKeyForError(isP2PError(error) ? error.code : 'SIGNALING_ERROR')
         if (role === 'peer' && reconnectAttemptsRef.current > 0) {
           // The host may still be coming back, so spend the budget first.
           if (scheduleRejoin()) return
@@ -1630,8 +1644,17 @@ export function useGhostRoom(options: UseGhostRoomOptions = {}): GhostRoom {
 
   const sendText = useCallback(
     async (text: string): Promise<boolean> => {
-      const value = text.trim()
+      // The shared helper owns the exact characters: CRLF becomes LF and only
+      // the outer blank edges go. Every inner line, space and tab survives.
+      const value = normalizeTextPayload(text)
       if (!value) return false
+
+      // Checked before the engine is touched, so an oversized paste never
+      // starts a send it cannot finish. The text stays in the composer.
+      if (!isTextWithinBudget(value)) {
+        announce(buildFeedback('ERR_NOTE_TOO_LONG'))
+        return false
+      }
 
       const engine = activeEngine()
       if (!engine || store.isDisposed() || engine.peers.length === 0) {
@@ -1658,6 +1681,15 @@ export function useGhostRoom(options: UseGhostRoomOptions = {}): GhostRoom {
           store.addText({ id, text: value, direction: 'sent', ttlMs, burnOnCopy: burnOnRead })
         }
         announce(buildFeedback('SUCCESS_TEXT_SENT'))
+        // One note is one teleport, even on a multi peer fan out. The byte
+        // count is UTF-8 length, never the character count, and the text itself
+        // never leaves this function. A failed send returns above, so a broken
+        // engine never inflates the public counter.
+        trackNoteTeleported({
+          count: 1,
+          totalBytes: textByteLength(value),
+          ttl: preset,
+        })
         return true
       } catch {
         announce(buildFeedback('ERR_CHUNK_INTERRUPTED'))
@@ -1691,6 +1723,15 @@ export function useGhostRoom(options: UseGhostRoomOptions = {}): GhostRoom {
       const dropAndNuke = sendOptions.dropAndNuke === true
       let sent = 0
       let transferredBytes = 0
+
+      /** A listener's mistake is swallowed so one batch never stalls on it. */
+      const reportFileResult = (file: File, ok: boolean): void => {
+        try {
+          sendOptions.onFileResult?.(file, ok)
+        } catch {
+          // The transfer already has its own toast, so this is noise only.
+        }
+      }
 
       for (const file of files) {
         const id = createItemId()
@@ -1730,15 +1771,18 @@ export function useGhostRoom(options: UseGhostRoomOptions = {}): GhostRoom {
             sendMetaRef.current.delete(id)
             store.updateItem(id, { status: 'error' })
             announce(buildFeedback('ERR_CHUNK_INTERRUPTED'))
+            reportFileResult(file, false)
             continue
           }
 
           sent += 1
           transferredBytes += file.size
+          reportFileResult(file, true)
         } catch {
           sendMetaRef.current.delete(id)
           if (store.hasItem(id)) store.updateItem(id, { status: 'error' })
           announce(buildFeedback('ERR_CHUNK_INTERRUPTED'))
+          reportFileResult(file, false)
         }
       }
 

@@ -8,13 +8,15 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react'
-import { Ghost, ImagePlus, ScanLine, Unplug, Wifi } from 'lucide-react'
+import { Ghost, ImagePlus, ScanLine, ShieldAlert, Unplug, Wifi } from 'lucide-react'
 import { NestedPillButton } from '../components/brand/NestedPillButton'
 import { OrbBadge } from '../components/brand/OrbBadge'
 import { SquiggleCardBg } from '../components/brand/SquiggleCardBg'
 import { SquiggleConnectionBridge } from '../components/brand/SquiggleConnectionBridge'
+import { ConnectionHelp } from '../components/room/ConnectionHelp'
 import { DropZone } from '../components/room/DropZone'
 import { OfflineLinkCard } from '../components/room/OfflineLinkCard'
+import { PendingDropCard } from '../components/room/PendingDropCard'
 import { RoomToast } from '../components/room/RoomToast'
 import { TextComposer } from '../components/room/TextComposer'
 import { TransferFeed } from '../components/room/TransferFeed'
@@ -22,10 +24,19 @@ import { FeedbackCard } from '../components/ui/FeedbackCard'
 import { useGhostRoomContext } from '../components/shell/GhostRoomProvider'
 import { useShell } from '../components/shell/ShellProvider'
 import type { RoomPresenceStatus } from '../components/shell/ShellProvider'
-import { buildFeedback } from '../lib/copyDeck'
+import { usePendingDrop } from '../hooks/usePendingDrop'
+import { usePendingDropFlush } from '../hooks/usePendingDropFlush'
+import { buildFeedback, CONNECTION_OFFLINE_CTA } from '../lib/copyDeck'
 import { peerDisplayName } from '../lib/device'
 import { isValidRoomCode, normalizeRoomCode } from '../lib/p2p'
+import {
+  addPendingFiles,
+  clearPendingDrop,
+  removePendingFile,
+  setPendingText,
+} from '../lib/pendingDrop'
 import { navigate } from '../lib/router'
+import { normalizeTextPayload } from '../lib/text'
 
 type MobileJoinProps = {
   roomCode: string | null
@@ -127,8 +138,9 @@ function JoinRoom({ code }: JoinRoomProps) {
     localDeviceType,
   } = room
 
-  const noteRef = useRef<HTMLInputElement>(null)
+  const noteRef = useRef<HTMLTextAreaElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
+  const pending = usePendingDrop()
 
   const isLinked = peers.length > 0
   const firstPeer = peers[0]
@@ -166,12 +178,32 @@ function JoinRoom({ code }: JoinRoomProps) {
   const handleFiles = useCallback(
     (files: File[]) => {
       if (files.length === 0) return
+      if (!isLinked) {
+        // No peer yet, so the pick waits on screen instead of raising a
+        // disconnected notice about a screen that never closed.
+        addPendingFiles(files)
+        return
+      }
       void sendFiles(files)
     },
-    [sendFiles],
+    [isLinked, sendFiles],
   )
 
-  const handleNote = useCallback((text: string) => sendText(text), [sendText])
+  const handleNote = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (!isLinked) {
+        const value = normalizeTextPayload(text)
+        if (value.length > 0) setPendingText(value)
+        return true
+      }
+      return sendText(text)
+    },
+    [isLinked, sendText],
+  )
+
+  // The pending store owns the handover, so a drop staged before the link flies
+  // the moment the host joins, and a drop staged after it also flushes.
+  usePendingDropFlush({ isLinked, sendFiles, sendText })
 
   // While the automatic rejoin is running the bridge carries the label, so the
   // blocking card waits until the attempts are truly spent. An offline
@@ -184,7 +216,14 @@ function JoinRoom({ code }: JoinRoomProps) {
     connectionError && status !== 'reconnecting' && !offlineHandshaking
       ? buildFeedback(connectionError, { roomCode: code })
       : null
-  const failureIcon = connectionError === 'ERR_ROOM_NOT_FOUND' ? Ghost : Unplug
+  // Matches the copy deck row for each failure key. A blocked link is the
+  // network, so it never borrows the closed page icon.
+  const failureIcon =
+    connectionError === 'ERR_ROOM_NOT_FOUND'
+      ? Ghost
+      : connectionError === 'ERR_LINK_BLOCKED'
+        ? ShieldAlert
+        : Unplug
   // The inline card already carries this message, so the toast stays silent.
   const toast = feedback && feedback.key === connectionError ? null : feedback
 
@@ -217,6 +256,18 @@ function JoinRoom({ code }: JoinRoomProps) {
           peerDeviceType={peers[0]?.deviceType ?? 'desktop'}
         />
       </div>
+
+      {pending && !isLinked ? (
+        <PendingDropCard
+          pending={pending}
+          isLinked={isLinked}
+          onConnect={() => openScanner('join')}
+          onAddFiles={() => fileRef.current?.click()}
+          onRemoveFile={removePendingFile}
+          onClearText={() => setPendingText('')}
+          onCancel={clearPendingDrop}
+        />
+      ) : null}
 
       <section
         aria-labelledby="join-title"
@@ -252,6 +303,7 @@ function JoinRoom({ code }: JoinRoomProps) {
         inputId="join-note"
         inputRef={noteRef}
         onSend={handleNote}
+        onFilesPaste={handleFiles}
         className="shadow-soft"
       />
 
@@ -267,6 +319,11 @@ function JoinRoom({ code }: JoinRoomProps) {
         />
       ) : null}
 
+      {/*
+        One quiet offline action, never a second filled button. A failure renames
+        it to the same Wi-Fi route the card's body names, exactly as the desktop
+        workspace does, so a phone never shows two names for one path.
+      */}
       {!isLinked && (failure || room.isOfflineDirect) ? (
         <button
           type="button"
@@ -277,8 +334,16 @@ function JoinRoom({ code }: JoinRoomProps) {
           className="inline-flex min-h-[44px] items-center justify-center gap-2 self-center rounded-full bg-brand-stone px-4 text-sm font-semibold text-brand-ink transition-colors hover:bg-brand-line"
         >
           <Wifi size={16} strokeWidth={2} aria-hidden="true" />
-          <span>Link Offline (QR or Code)</span>
+          <span>{failure ? CONNECTION_OFFLINE_CTA : 'Link Offline (QR or Code)'}</span>
         </button>
+      ) : null}
+
+      {/*
+        The same two honest help lines the workspace shows. The offline button
+        above already owns the action, so this is the only thing added here.
+      */}
+      {!isLinked && (failure || room.isOfflineDirect) ? (
+        <ConnectionHelp className="self-center" />
       ) : null}
 
       <TransferFeed
@@ -306,7 +371,17 @@ function JoinRoom({ code }: JoinRoomProps) {
         </p>
       </div>
 
-      <RoomToast feedback={toast} onDismiss={dismissFeedback} />
+      <RoomToast
+        feedback={toast}
+        onDismiss={dismissFeedback}
+        onAction={
+          toast?.key === 'ERR_SHARE_MISSED'
+            ? () => {
+                fileRef.current?.click()
+              }
+            : undefined
+        }
+      />
     </div>
   )
 }

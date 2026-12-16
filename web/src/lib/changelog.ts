@@ -32,10 +32,103 @@ export const CHANGELOG_SEEN_KEY = 'ghostdrop.last_seen_version'
 
 export const CHANGELOG_RELEASES: readonly ChangelogRelease[] = [
   {
+    version: '0.22',
+    dateTime: '14 Dec 2026, 12:42 PM',
+    headline: 'Share into GhostDrop, and count every drop.',
+    isCurrent: true,
+    items: [
+      {
+        category: 'feature',
+        title: 'Share straight into your room',
+        description:
+          'Pick GhostDrop in your share sheet and the photo lands in the room you already have open.',
+      },
+      {
+        category: 'feature',
+        title: 'It waits if you are not linked',
+        description:
+          'The shared photo waits on screen with the code until your other screen joins.',
+      },
+      {
+        category: 'fix',
+        title: 'Every drop counts',
+        description: 'The community counter now counts each file and each note.',
+      },
+    ],
+  },
+  {
+    version: '0.21',
+    dateTime: '13 Dec 2026, 11:20 PM',
+    headline: 'A quick tour, and a way to take it again.',
+    items: [
+      {
+        category: 'feature',
+        title: 'A short walkthrough',
+        description:
+          'GhostDrop now shows you the three things that matter on your first visit.',
+      },
+      {
+        category: 'feature',
+        title: 'Replay it anytime',
+        description: 'Tap the question mark in the header or the button on How It Works.',
+      },
+      {
+        category: 'feature',
+        title: 'Never in your way',
+        description: 'Skip it once and it stays out of the way until you ask for it.',
+      },
+    ],
+  },
+  {
+    version: '0.20',
+    dateTime: '13 Dec 2026, 10:35 PM',
+    headline: 'One clear first step, and files that wait for you.',
+    items: [
+      {
+        category: 'feature',
+        title: 'A clearer first screen',
+        description: 'GhostDrop now shows the one thing to do first.',
+      },
+      {
+        category: 'feature',
+        title: 'Drop it before you link',
+        description:
+          'Pick a photo or note early. It waits on screen and sends itself when your other screen joins.',
+      },
+      {
+        category: 'feature',
+        title: 'Paste and drop anywhere',
+        description: 'Paste a screenshot or drag files onto the card.',
+      },
+    ],
+  },
+  {
+    version: '0.19',
+    dateTime: '13 Dec 2026, 9:54 PM',
+    headline: 'Notes keep their shape, and connection help tells the truth.',
+    items: [
+      {
+        category: 'fix',
+        title: 'Notes keep their line breaks',
+        description: 'Paste a list or a poem and it arrives exactly as you wrote it.',
+      },
+      {
+        category: 'feature',
+        title: 'Clearer connection help',
+        description:
+          'When a network blocks the link, GhostDrop now says so and shows the same Wi-Fi route.',
+      },
+      {
+        category: 'fix',
+        title: 'Big notes stay safe',
+        description: 'A very large note gets a gentle warning instead of a broken send.',
+      },
+    ],
+  },
+  {
     version: '0.18',
     dateTime: '26 Oct 2026, 9:10 PM',
     headline: 'A calmer pairing card, a share button, and a clear word about your files.',
-    isCurrent: true,
     items: [
       {
         category: 'feature',

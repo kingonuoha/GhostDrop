@@ -7,6 +7,8 @@
  *
  * Architecture and Decisions:
  * - decisions.md D-017: Privacy-First PostHog Analytics and Public Stats Counter API.
+ * - decisions.md D-028: One teleport is one delivered item, so the total sums
+ *   each event's own `count` instead of counting rows.
  * - Cache-Control: public, s-maxage=600, stale-while-revalidate=1200
  * - Fallback defaults if POSTHOG_API_KEY is not configured or query fails.
  * - Zero emojis, zero em dashes.
@@ -25,7 +27,46 @@ export const FALLBACK_STATS: StatsResponse = {
 const DEFAULT_POSTHOG_HOST = 'https://us.i.posthog.com'
 
 /**
- * Queries the total number of file_teleported events from PostHog.
+ * One teleport is one delivered item at the sender: one file, or one note. A
+ * batch carries its own `count`, so the total sums that property instead of
+ * counting rows, which is what the old `count()` did and why three files in one
+ * batch showed as one.
+ *
+ * `ifNull(..., 1)` keeps a historical `file_teleported` event written before
+ * the per item counter as a single teleport. Those batches cannot be split, so
+ * 1 is the honest estimate and it is never inflated. A missing property and an
+ * explicit null both resolve to 1 the same way.
+ *
+ * `$pageview`, `room_created`, and `peer_connected` are deliberately excluded.
+ */
+const TELEPORT_TOTAL_QUERY = [
+  'SELECT sum(ifNull(toFloat(properties.count), 1)) AS total',
+  'FROM events',
+  "WHERE event IN ('file_teleported', 'note_teleported')",
+].join(' ')
+
+/**
+ * Reads `results[0][0]` as a finite, non negative count. PostHog returns the
+ * sum as a JSON number or as a numeric string depending on the column type, so
+ * both are accepted. Anything else resolves `null` and the caller falls back.
+ */
+function parseTeleportTotal(rawValue: unknown): number | null {
+  if (typeof rawValue === 'number') {
+    return Number.isFinite(rawValue) && rawValue >= 0 ? rawValue : null
+  }
+
+  if (typeof rawValue === 'string') {
+    const trimmed = rawValue.trim()
+    if (trimmed.length === 0) return null
+    const parsed = Number(trimmed)
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null
+  }
+
+  return null
+}
+
+/**
+ * Queries the summed teleport count for files and notes from PostHog.
  * Gracefully catches all errors and returns fallback values.
  */
 export async function fetchAggregateStats(): Promise<StatsResponse> {
@@ -44,7 +85,6 @@ export async function fetchAggregateStats(): Promise<StatsResponse> {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => controller.abort(), 4000)
 
-    // HogQL query for total file_teleported events
     const queryUrl = `${host}/api/projects/${projectId}/query/`
     const response = await fetch(queryUrl, {
       method: 'POST',
@@ -55,7 +95,7 @@ export async function fetchAggregateStats(): Promise<StatsResponse> {
       body: JSON.stringify({
         query: {
           kind: 'HogQLQuery',
-          query: "SELECT count() FROM events WHERE event = 'file_teleported'",
+          query: TELEPORT_TOTAL_QUERY,
         },
       }),
       signal: controller.signal,
@@ -71,17 +111,11 @@ export async function fetchAggregateStats(): Promise<StatsResponse> {
     }
 
     const data = (await response.json()) as { results?: unknown[][] }
-    const rawCount = data?.results?.[0]?.[0]
-    const parsedCount =
-      typeof rawCount === 'number'
-        ? rawCount
-        : typeof rawCount === 'string'
-          ? parseInt(rawCount, 10)
-          : NaN
+    const total = parseTeleportTotal(data?.results?.[0]?.[0])
 
-    if (!Number.isNaN(parsedCount) && parsedCount >= 0) {
+    if (total !== null) {
       return {
-        totalTeleports: parsedCount,
+        totalTeleports: total,
         activeRooms: 1,
       }
     }

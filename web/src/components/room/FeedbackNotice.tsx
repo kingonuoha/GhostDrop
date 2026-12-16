@@ -6,13 +6,16 @@ import {
   ClipboardX,
   Clock,
   Download,
+  FileWarning,
   Ghost,
+  Inbox,
   MicOff,
   QrCode,
   RefreshCw,
   SaveCheck,
   Send,
   Share2,
+  ShieldAlert,
   Sparkles,
   Unplug,
   Wifi,
@@ -36,14 +39,17 @@ const ICONS: Record<RoomFeedbackKey, LucideIcon> = {
   SUCCESS_FILE_RECEIVED: Download,
   SUCCESS_DROP_AND_NUKE: Sparkles,
   SUCCESS_PWA_INSTALLED: Download,
-  SUCCESS_SHARE_CAUGHT: Share2,
+  SUCCESS_SHARE_CAUGHT: Inbox,
+  SUCCESS_SHARE_SENT: Send,
   ERR_SHARE_MISSED: RefreshCw,
   ERR_ROOM_NOT_FOUND: Ghost,
   ERR_PEER_DISCONNECTED: Unplug,
+  ERR_LINK_BLOCKED: ShieldAlert,
   ERR_CAMERA_DENIED: CameraOff,
   ERR_COPY_BLOCKED: RefreshCw,
   ERR_CLIPBOARD_BLOCKED: ClipboardX,
   ERR_CHUNK_INTERRUPTED: RefreshCw,
+  ERR_NOTE_TOO_LONG: FileWarning,
   WARN_TTL_EXPIRING_SOON: Clock,
   INFO_TTL_EXPIRED: Sparkles,
   INFO_OFFLINE_READY: Wifi,
@@ -55,7 +61,7 @@ const ICONS: Record<RoomFeedbackKey, LucideIcon> = {
 type FeedbackNoticeProps = {
   feedback: RoomFeedback
   onDismiss: () => void
-  /** Optional action that is not a plain dismiss, such as Beam Now. */
+  /** Optional action that is not a plain dismiss, such as a share action. */
   onAction?: () => void
   className?: string
 }

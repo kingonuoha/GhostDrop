@@ -26,9 +26,11 @@
    - When any connected peer sends a `TEXT` or `FILE_*` packet, the Host both processes it locally and (in multi-peer mode) relays it to other connected peers in the room.
 3. **Joining Peer Node (`Role: 'peer'`):**
    - Registers `new Peer('ghostdrop-peer-' + crypto.randomUUID().slice(0, 8))` and connects to `ghostdrop-room-${CODE}`.
-4. **ICE / STUN Configuration:**
+4. **ICE / STUN / TURN Configuration:**
    - Default STUN servers: `stun:stun.l.google.com:19302`, `stun:stun1.l.google.com:19302`, `stun:global.stun.twilio.com:3478`.
-   - Optional env-driven TURN servers (`VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL`) for strict symmetric NATs.
+   - A private LAN or hotspot origin returns the static server list only. By default that is `[]`, so two devices on one Wi-Fi gather host candidates immediately without a public STUN DNS stall. This is the working same Wi-Fi path and it must not regress.
+   - Static env values (`VITE_TURN_URL`, `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL`) remain available for a manual test setup. No TURN provider ships by default.
+   - **Cross network relay is deferred.** A provider switched `/api/turn`, client ICE resolver, and `Direct link` / `Safe relay` path chip are designed in `plans/deferred-cross-network-relay.md` but are not part of `0.19` to `0.22`. Cross network pairs still fail until that plan is approved.
 
 ---
 
@@ -85,6 +87,13 @@ export type WirePacket =
       ttlPreset: 'BURN_ON_COPY' | '15m' | '50m' | '24h' | 'TAB_CLOSE';
     };
 ```
+
+### Plain Text Fidelity (`TEXT`)
+
+- `TEXT.text` is exact plain text. New lines, blank lines, leading spaces, tabs, and trailing spaces inside the note are preserved. The wire shape does not change.
+- The sender normalizes `CRLF` and `CR` to `LF`, removes only leading and trailing blank lines, rejects a whitespace only value, and caps the UTF-8 payload at 65,536 bytes.
+- The composer is a textarea. The receiver renders `white-space: pre-wrap`, `break-words`, and `tab-size: 2` at every length. A collapsed card may clamp to six lines for layout, but expanding it never changes the characters.
+- Copy uses the stored text, not the rendered card, so the clipboard round trips exactly.
 
 ### Shared Auto-Delete Rule (`TTL_SET`)
 - The auto-delete preset is one room rule, not a per-screen setting.
@@ -161,8 +170,10 @@ GhostDrop registers as a native OS Share Target so mobile and desktop users can 
   }
 }
 ```
-- The Service Worker (`src/sw.ts`) intercepts `POST /share-target`, stores the shared `File[]` and text in a temporary IndexedDB/Cache handoff store (`ghostdrop-share-handoff`), and redirects (`303 See Other`) to `/?shared=1`.
-- On mount, the app reads `/?shared=1`, pulls the shared payload into the active room queue, and immediately purges the temporary handoff record.
+- The Service Worker (`src/sw.ts`) intercepts `POST /share-target`, stores the shared `File[]`, text, title, and URL in a temporary IndexedDB handoff store (`ghostdrop-share-handoff`), and redirects (`303 See Other`) to the most relevant live client URL with `shared=1` appended. A live `/room/CODE?host=1` client receives the share back in that room. A live `/join?room=CODE` client keeps its guest role. With no live client, the redirect is `/?shared=1`.
+- The claim runs on every route through `ShareIntakeHost` inside the app shell, not only on the hub. The app pulls the shared payload, immediately purges the handoff record, composes a note from `text`, `url`, and `title` without losing a link, and either sends immediately when a peer is linked or stages the payload in the in-memory pending store for the visible waiting card.
+- A reload before the claim can consume the record once. A reload after the claim never resends. Nothing from the share is written to `localStorage` or `sessionStorage`.
+- The share target is available only on installed Android WebAPKs, ChromeOS, and Edge. Safari on iOS and iPadOS, Firefox, and Chrome on desktop do not implement it. The in-app share hint states this plainly and never promises iOS support.
 
 ---
 
@@ -178,3 +189,19 @@ GhostDrop registers as a native OS Share Target so mobile and desktop users can 
    - Only allow `http:` and `https:` protocols for clickable auto-linked URLs (block `javascript:` and `data:` URLs), always with `target="_blank" rel="noopener noreferrer"`.
 4. **Hidden Diagnostics Route (`/admin`):**
    - `/admin` is unlinked from public navigation, blocked in `robots.txt` (`Disallow: /admin`), and tagged with `<meta name="robots" content="noindex, nofollow" />`.
+
+---
+
+## 6. Public Teleport Counter
+
+- One teleport is one delivered item at the sender: one file counts once, one note counts once. A multi peer fan out still counts once at the sender.
+- Client events are `file_teleported` and `note_teleported`. Each carries only `count`, `total_bytes`, `size_bucket_mb`, and `ttl`. No file name, note text, URL, room code, IP address, TURN credential, or peer id is allowed.
+- `GET /api/stats` runs:
+  ```sql
+  SELECT sum(ifNull(toFloat(properties.count), 1)) AS total
+  FROM events
+  WHERE event IN ('file_teleported', 'note_teleported')
+  ```
+- The endpoint caches with `s-maxage=600` and `stale-while-revalidate=1200`. A fresh send may not appear in the badge for up to the cache window.
+- Historical `file_teleported` events without a `count` fall back to `1`. Batch events from before the per item counter cannot be split and remain an undercount.
+- The public badge says `files and notes teleported safely`, hidden below 100.
